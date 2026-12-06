@@ -118,6 +118,21 @@ def grids():
         gr, keys = cat_bowl(kind); name = 'catWater' if kind == 'water' else 'catBowl' + ('' if kind == 'full' else kind.title())
         out[name] = gr.g; KEYS[name] = keys
     for k in g: KEYS[k] = {c: token(c) for c in PAL}
+    for cat in cs.CATS:   # per cat: the tail poking out of the box (two wiggle frames) and two paws over its rim
+        pal = cs.CATS[cat]['pal']
+        tok = {hx.upper(): f'cat-{cat}-{l}' for l, hx in pal.items()}
+        for f, suffix in ((0, 'A'), (1, 'B')):
+            c = canvas(48, 20)
+            sleepy_tail(c, 4, 19, cat, f, marks=False)
+            c = [row[20:46] for row in c]   # crop to the tail (26 wide; the rim is the bottom row)
+            name = f'tail{cat.title()}{suffix}'
+            out[name] = [[(tok[v.upper()] if v else None) for v in row] for row in c]
+            KEYS[name] = {t: t for t in tok.values()}
+        name = f'paws{cat.title()}'
+        k = 'x' if cs.CATS[cat]['pat'] == 'points' else 'w' if cs.CATS[cat]['pat'] != 'tabby' else 'w'
+        out[name] = [[(None if ch == '.' else f'cat-{cat}-' + (k if ch == 'w' else 'o')) for ch in row] for row in
+                     ['.oooo..oooo.', 'owwwwooowwwwo'[:12], 'owowwooowoww'[:12], '.oooo..oooo.']]
+        KEYS[name] = {t: t for t in tok.values()}
     return out
 
 KEYS = {}
@@ -277,7 +292,7 @@ def box_scenes():
 TAIL_TIPS = ([(29, 0), (29, -6), (30, -11), (32, -15), (35, -16), (37, -14)],      # tip hooked right
              [(29, 0), (29, -6), (29, -11), (27, -15), (24, -16), (22, -14)])      # tip hooked left
 
-def sleepy_tail(c, ox, rim, cat, frame):
+def sleepy_tail(c, ox, rim, cat, frame, marks=True):
     """A thick striped tail rising out of the box (rim = the rim's y) with a hooked tip, wiggle ticks by the tip and a sleepy z."""
     pal, r = cs.CATS[cat]['pal'], cs.Rig()
     pts = [(x + 4, y + 18) for x, y in TAIL_TIPS[frame]]          # into the rig's frame, rim at y 18
@@ -295,6 +310,7 @@ def sleepy_tail(c, ox, rim, cat, frame):
     for y in range(cs.H):                                          # nothing below the rim: the box's front wall hides it
         for x in range(cs.W):
             if g[y][x] and y < 18: c[rim - 18 + y][ox - 4 + x] = g[y][x]
+    if not marks: return
     tx, ty = pts[-1]
     side = 1 if frame == 0 else -1                                  # wiggle ticks on the outside of the curl
     for dx, dy in ((3, -2), (4, -1), (4, 0), (3, 1)):          # a ')' swish beside the tip
