@@ -309,6 +309,18 @@ def front(eyes):                    # sitting facing you, both eyes on you; tail
         r.face = (24, 13, eyes); r.front = True
     return f
 
+def eat(head_y, eyes='open'):      # at a bowl (it sits in front, to the right): front legs straight, rump low, head dipped into it
+    def f(r):
+        r.line([(12, 31), (7, 32.5), (3, 32)], 1.2, 'tail')
+        r.leg([(27, 25), (29, FLOOR)], 1.2, 'far')
+        r.ell(19, 27.5, 8.5, 4.6, 'body')
+        r.ell(14, 29, 5, 4.2, 'body')
+        r.line([(22, 25.5), (29, 24.5)], 3.6, 'body')                    # shoulders up over the front legs
+        r.ell(30, 25, 3.2, 3.6, 'chest')
+        r.head(35, head_y, eyes=eyes, ears=1)
+        r.leg([(28, 26), (30, FLOOR)], 1.4)
+    return f
+
 def sit_tail(tail):                 # the plain sit with another tail position (for the sitting tail loops)
     def f(r):
         _sit_base(r, tail); r.leg([(28, 22), (28.5, FLOOR)], 1.5); r.head(28, 13)
@@ -327,8 +339,9 @@ NEW_BUILDERS = {
     **{f'curl{i + 1}': sit_tail(t) for i, t in enumerate(CURL)},
     **{f'swish{i + 1}': sit_tail(t) for i, t in enumerate(SWISH)},
     **{f'greet{i + 1}': (lambda t: lambda r: _stand_base(r, t))(t) for i, t in enumerate(QUIVER)},
+    'eatA': eat(27), 'eatB': eat(28), 'drinkA': eat(28.5, 'half'), 'drinkB': eat(29, 'half'),
 }
-VARIANTS = {'alert': ('sit', 'wide'), 'blink': ('sit', 'half'), 'purr': ('loaf', 'shut'), 'peek': ('sleep', 'half')}   # wide-eyed (box pop-up, staring up), slow blink, purring loaf, one eye opens
+VARIANTS = {'standBlink': ('stand', 'shut'), 'alert': ('sit', 'wide'), 'blink': ('sit', 'half'), 'purr': ('loaf', 'shut'), 'peek': ('sleep', 'half')}   # wide-eyed (box pop-up, staring up), slow blink, purring loaf, one eye opens
 NEW_POSES = list(NEW_BUILDERS) + list(VARIANTS)
 
 def regions(r, cat):
@@ -409,17 +422,37 @@ def regions(r, cat):
 
 POSES = ['stand', 'walkA', 'walkB', 'sit', 'loaf', 'sleep', 'crouch', 'stretch']
 
+CARRY = ['carryCrinkleA', 'carryCrinkleB', 'carryYarnA', 'carryYarnB']   # walking with a toy in the mouth
+SHEET = POSES + NEW_POSES + CARRY
+
+def carry(cat, pose):
+    """A walk frame with the toy held under the chin (the yarn trails a short strand)."""
+    import cat_home as ch
+    f = frame(cat, 'walkA' if pose.endswith('A') else 'walkB')
+    toy = ch.crinkle(0) if 'Crinkle' in pose else ch.yarn(0 if pose.endswith('A') else 1)
+    ox, oy = (39, 15) if 'Crinkle' in pose else (38, 16)
+    for y, row in enumerate(toy.hexes()):
+        for x, c in enumerate(row):
+            if c and 0 <= oy + y < H and 0 <= ox + x < W: f[oy + y][ox + x] = c
+    if 'Yarn' in pose:
+        for x, y in ((41, 26), (40, 27), (40, 28), (41, 29) if pose.endswith('A') else (39, 29)): f[y][x] = ch.PAL['r']
+    return f
+
 def save_png(path, grid, scale=4, bg='#E7E1D6'):
     """grid: rows of '#rrggbb' or None (shows bg)."""
     import struct, zlib
-    def rgb(c): return bytes(int((c or bg)[i:i + 2], 16) for i in (1, 3, 5))
+    alpha = bg is None                         # bg None: transparent background (RGBA), for the app's sheets
+    def rgb(c):
+        if alpha: return bytes(int(c[i:i + 2], 16) for i in (1, 3, 5)) + b'\xff' if c else b'\0\0\0\0'
+        return bytes(int((c or bg)[i:i + 2], 16) for i in (1, 3, 5))
     rows = [b''.join(rgb(c) * scale for c in row) for row in grid]
     raw = b''.join(b'\x00' + r for r in rows for _ in range(scale))
     def chunk(t, d): return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
     w, h = len(grid[0]) * scale, len(grid) * scale
-    open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b''))
+    open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6 if alpha else 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b''))
 
 def frame(cat, pose):
+    if pose in CARRY: return carry(cat, pose)
     pal = CATS[cat]['pal']
     return [[None if ch == '.' else pal[ch] for ch in line] for line in regions(build(pose), cat)]
 
@@ -438,4 +471,6 @@ if __name__ == '__main__':
     json.dump(rows, open(f'{root}/build/cat_rows.json', 'w'))
     save_png(f'{root}/build/cats_preview.png', sheet(POSES))
     save_png(f'{root}/build/cats_new_poses.png', sheet(NEW_POSES, gap=2))
+    for cat in CATS:   # the app's sheets: one row of 48x36 frames, transparent (copy to Sources/LittleCompanion/Resources/)
+        save_png(f'{root}/build/{cat}.png', sheet(SHEET, cats=[cat]), scale=1, bg=None)
     print('wrote', f'{root}/build/cats_preview.png', f'{root}/build/cats_new_poses.png')

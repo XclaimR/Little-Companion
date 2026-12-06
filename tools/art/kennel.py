@@ -94,6 +94,8 @@ if __name__ == '__main__':
     grids.update(bird_home.grids()); KEYS.update(bird_home.KEYS)
     import owl_home    # and an owl's after that
     grids.update(owl_home.grids()); KEYS.update(owl_home.KEYS)
+    import cat_home    # and a cat's after that
+    grids.update(cat_home.grids()); KEYS.update(cat_home.KEYS)
     order = list(grids)
     H = max(len(g) for g in grids.values()); gap = 2
     rects, x = {}, 0

@@ -46,7 +46,7 @@ class Grid:
 TREE_W, TREE_H = 64, 104
 TREE = dict(floor=97, cubby_top=63, perch_top=12, hole=(19, 82, 8.5, 9))   # y of what a cat stands on; mirrored later in PetCore
 
-def tree():
+def tree(wand=True):
     t = Grid(TREE_W, TREE_H)
     t.rect(1, 98, 62, 102, 'c'); t.rect(1, 98, 62, 98, 'C'); t.rect(1, 102, 62, 102, 'v')          # base board
     t.rect(43, 18, 52, 97, 's')                                                                     # the scratching post
@@ -59,9 +59,68 @@ def tree():
     t.ell(hx, hy, rx + 1.2, ry + 1.2, 'H'); t.ell(hx, hy, rx, ry, 'h')
     t.rect(22, 18, 63, 22, 'c'); t.rect(22, 18, 63, 18, 'C'); t.rect(22, 22, 63, 22, 'v')           # top perch
     t.ell(43, 15.5, 19, 4.5, 'U'); t.ell(43, 14.5, 16, 2.6, 'u')                                    # cushion bowl
-    t.path([(26, 23), (26, 44)], 'l')                                                               # feather wand on a string
-    feather(t, 23, 44)
+    if wand:                                                                                        # mock-ups only: the app hangs wandA-C here
+        t.path([(26, 23), (26, 44)], 'l'); feather(t, 23, 44)
     return t.outline(skip=('l',))
+
+WAND_AT = (26, 23)   # where the wand's string hangs from, in tree pixels (the wand sprite's top centre)
+
+def cubby_front():
+    """The cubby's face with the hole cut out, the same size as the tree: drawn over a cat inside so it shows only through the hole."""
+    t, f = tree(False), Grid(TREE_W, TREE_H)
+    for y in range(60, 99):
+        for x in range(0, 42):
+            k = t.g[y][x]
+            if k and k != 'h' and not (x >= 42): f.g[y][x] = k
+    return f
+
+def wand_swing(dx):
+    """The feather wand on its string, swung dx pixels (-2, 0, 2); 12 wide, the string hangs from (6, 0)."""
+    g = Grid(12, 30)
+    g.path([(6, 0), (6 + dx, 21)], 'l')
+    feather(g, 6 + dx - 4, 20)
+    return g.outline(skip=('l',))
+
+def cat_bowl(kind):
+    """A small cat dish (12x6): food full, half, empty, or water."""
+    rows = {'full': '..kbkkbk....', 'half': '....kbk.....', 'empty': '............', 'water': '..wwwwwwww..'}[kind]
+    g = Grid(12, 6)
+    for x, k in enumerate(rows):
+        if k != '.': g.put(x, 0, k)
+    for x in range(12): g.put(x, 1, 'O')
+    for x in range(1, 11): g.put(x, 2, 'R')
+    for x in range(2, 10): g.put(x, 3, 'B')
+    for x in range(3, 9): g.put(x, 4, 'S')
+    g.put(0, 2, 'O'); g.put(11, 2, 'O'); g.put(1, 3, 'O'); g.put(10, 3, 'O'); g.put(2, 4, 'O'); g.put(9, 4, 'O')
+    for x in range(3, 9): g.put(x, 5, 'O')
+    return g, BOWL_KEYS['water' if kind == 'water' else 'food']
+
+BOWL_KEYS = {'food': dict(k='foodBowl-k', b='foodBowl-b', O='foodBowl-o', R='foodBowl-R', B='foodBowl-B', S='foodBowl-S'),
+             'water': dict(w='waterBowl-W', O='waterBowl-o', R='waterBowl-w', B='waterBowl-B', S='waterBowl-S')}
+
+def token(k): return f"cat-home-{k.lower()}{'2' if k.isupper() else ''}"   # PAL letter -> palette.json / Pixelwright token
+
+def grids():
+    """For the objects atlas (kennel.py): the cat tree and its cubby front, the wand swinging, the boxes (back + front
+    layers), the toys, the butterfly, the landing puff and the small dishes. Letters map to tokens via KEYS."""
+    bb, bf, _ = box(); sb, sf, _ = box(22, 10)
+    tb = tipped_box()
+    tip_front = Grid(tb.w, tb.h)                                 # the tipped box's side panel alone, drawn over the cat inside
+    for y in range(tb.h):
+        for x in range(tb.w - 16): tip_front.g[y][x] = tb.g[y][x]
+    g = {'catTree': tree(False), 'catCubbyFront': cubby_front(),
+         'wandA': wand_swing(-2), 'wandB': wand_swing(0), 'wandC': wand_swing(2),
+         'boxBack': bb, 'boxFront': bf, 'boxSmallBack': sb, 'boxSmallFront': sf, 'boxTipped': tb, 'boxTippedFront': tip_front,
+         'yarn': yarn(0), 'yarn1': yarn(1), 'yarn2': yarn(2), 'yarnTrail': yarn_trail(),
+         'crinkle': crinkle(0), 'crinkle1': crinkle(1), 'butterflyA': bug(0), 'butterflyB': bug(1), 'dustA': dust(0), 'dustB': dust(1)}
+    out = {k: v.g for k, v in g.items()}
+    for kind in ('full', 'half', 'empty', 'water'):
+        gr, keys = cat_bowl(kind); name = 'catWater' if kind == 'water' else 'catBowl' + ('' if kind == 'full' else kind.title())
+        out[name] = gr.g; KEYS[name] = keys
+    for k in g: KEYS[k] = {c: token(c) for c in PAL}
+    return out
+
+KEYS = {}
 
 def feather(t, x, y):                    # a pom-pom with two feathers fanning out under it
     for dy, row in enumerate(['  ee  ', ' eYYe ', '  ee  ', ' b  d ', 'bB  Bd', 'bB  Bd', 'b    d']):
