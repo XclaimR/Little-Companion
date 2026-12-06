@@ -139,14 +139,14 @@ def _stand_base(r, tail, tail_r=1.25, eyes='open', ears=0):
     r.ell(30, 19, 3.6, 4.4, 'chest')
     r.head(36, 14, eyes=eyes, ears=ears)
 
-def knead(up):                      # lying with the chest raised, front paws taking turns, eyes shut
+def knead(up):                      # lying with the chest raised, front paws pressing straight down under it in turns, eyes shut
     def f(r):
         r.line([(11, 31), (6, 32), (3, 31)], 1.2, 'tail')
         r.ell(18, 28.5, 8.5, 4.8, 'body')
-        r.leg([(29, 25), (31 if up == 'far' else 33, 29 if up == 'far' else FLOOR)], 1.2, 'far')
+        r.leg([(28, 25), (28.5, 30 if up == 'far' else FLOOR)], 1.2, 'far')
         r.ell(24, 25.5, 6, 5, 'body')
         r.ell(28, 23, 3.6, 5, 'chest')
-        r.leg([(30, 25), (35 if up == 'near' else 34, 29 if up == 'near' else FLOOR)], 1.4)
+        r.leg([(31, 25), (31.5, 30 if up == 'near' else FLOOR)], 1.4)
         r.head(33, 16, eyes='shut')
     return f
 
@@ -300,7 +300,7 @@ NEW_BUILDERS = {
     'leap': leap(0), 'pounce': pounce, 'runA': leap(6), 'runB': gather, 'climb': climb, 'hang': hang,
     'fall': fall, 'splat': splat, 'swat': swat, 'cup': cup, 'snub': snub,
 }
-VARIANTS = {'blink': ('sit', 'half'), 'purr': ('loaf', 'shut'), 'peek': ('sleep', 'half')}   # slow blink, purring loaf, one eye opens
+VARIANTS = {'alert': ('sit', 'wide'), 'blink': ('sit', 'half'), 'purr': ('loaf', 'shut'), 'peek': ('sleep', 'half')}   # wide-eyed (box pop-up, staring up), slow blink, purring loaf, one eye opens
 NEW_POSES = list(NEW_BUILDERS) + list(VARIANTS)
 
 def regions(r, cat):
@@ -335,7 +335,7 @@ def regions(r, cat):
                 if p in ('ear', 'tail', 'leg') and (p != 'leg' or y >= FLOOR - 5): k = 'x'
                 if p == 'far' and y >= FLOOR - 5: k = 'x'
                 if p in ('leg', 'far') and r.near_paw(x, y, 4.5): k = 'x'
-                if p == 'muzzle' or (p == 'head' and x >= hx + 1 and y >= hy - 1): k = 'x'
+                if eyes != 'none' and (p == 'muzzle' or (p == 'head' and x >= hx + 1 and y >= hy - 1)): k = 'x'   # the mask is on the face, not the back of the head
             if p == 'ear' and pat != 'points': k = 'b' if pat != 'calico' else ('q' if x < hx else 'p')
             if p in ('head', 'muzzle') and any(filled(x + dx, y + dy) and g[y + dy][x + dx] in ('body', 'chest', 'tail', 'leg') for dx, dy in ((0, 1), (-1, 0))):
                 k = 'o' if eyes == 'shut' else ('s' if k in 'bl' else k)
