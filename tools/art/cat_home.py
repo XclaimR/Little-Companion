@@ -127,12 +127,12 @@ def grids():
             c = [row[20:46] for row in c]   # crop to the tail (26 wide; the rim is the bottom row)
             name = f'tail{cat.title()}{suffix}'
             out[name] = [[(tok[v.upper()] if v else None) for v in row] for row in c]
-            KEYS[name] = {t: t for t in tok.values()}
+            KEYS[name] = {f'cat-{cat}-{l}': f'cat-{cat}-{l}' for l in pal}
         name = f'paws{cat.title()}'
         k = 'x' if cs.CATS[cat]['pat'] == 'points' else 'w' if cs.CATS[cat]['pat'] != 'tabby' else 'w'
         out[name] = [[(None if ch == '.' else f'cat-{cat}-' + (k if ch == 'w' else 'o')) for ch in row] for row in
                      ['.oooo..oooo.', 'owwwwooowwwwo'[:12], 'owowwooowoww'[:12], '.oooo..oooo.']]
-        KEYS[name] = {t: t for t in tok.values()}
+        KEYS[name] = {f'cat-{cat}-{l}': f'cat-{cat}-{l}' for l in pal}
     return out
 
 KEYS = {}
