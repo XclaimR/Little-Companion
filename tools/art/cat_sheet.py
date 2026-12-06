@@ -120,8 +120,10 @@ def build(pose):
     return r
 
 # --- the poses the cat behaviours need (design step 1 mock-ups) ---------------------------------
-def _sit_base(r):
-    r.line([(16, 31), (11, 32), (8, 31.5), (7, 30)], 1.25, 'tail')
+SIT_TAIL = [(16, 31), (11, 32), (8, 31.5), (7, 30)]
+
+def _sit_base(r, tail=SIT_TAIL):
+    r.line(tail, 1.25, 'tail')
     r.ell(22, 25, 6.5, 7.0, 'body')
     r.ell(19, 28.5, 5.5, 4.6, 'body')
     r.leg([(25, 22), (25.5, FLOOR)], 1.4, 'far')
@@ -294,11 +296,37 @@ def snub(r):                        # "where were you": sitting with its back to
     r.tri([(18.4, 10), (22.6, 8), (19, 3.5)], 'ear'); r.tri([(25.4, 8), (29.6, 10), (29, 3.5)], 'ear')
     r.face = (24, 12.5, 'none')
 
+def front(eyes):                    # sitting facing you, both eyes on you; tail wrapped round the front paws
+    def f(r):
+        r.ell(17.5, 29, 4.2, 4.2, 'body'); r.ell(30.5, 29, 4.2, 4.2, 'body')         # haunches
+        r.ell(24, 25, 7, 7.5, 'body')
+        r.ell(24, 24, 3.6, 5.5, 'chest')
+        r.leg([(21.5, 25), (21.5, FLOOR)], 1.5); r.leg([(26.5, 25), (26.5, FLOOR)], 1.5)
+        r.line([(31, 29), (33, 32), (28, 33.4), (21, 33.4)], 1.2, 'tail')
+        r.tri([(17.6, 10), (21.4, 8.6), (18.2, 3.4)], 'ear'); r.tri([(26.6, 8.6), (30.4, 10), (29.8, 3.4)], 'ear')
+        r.ell(24, 13, 6.4, 5.4, 'head'); r.ell(24, 14.5, 7, 3.6, 'head')               # round head, full cheeks
+        r.ell(24, 15.6, 2.6, 1.6, 'muzzle')
+        r.face = (24, 13, eyes); r.front = True
+    return f
+
+def sit_tail(tail):                 # the plain sit with another tail position (for the sitting tail loops)
+    def f(r):
+        _sit_base(r, tail); r.leg([(28, 22), (28.5, FLOOR)], 1.5); r.head(28, 13)
+    return f
+
+CURL = [SIT_TAIL, [(16, 31), (11, 32), (7, 31.5), (5, 29.5), (5, 28)], [(16, 31), (11, 32), (7, 31), (4.5, 28.5), (5, 26), (6.5, 25.5)]]   # content: the tip lifts and settles
+SWISH = [[(16, 31), (10, 32.6), (5, 32.8), (2, 32), (1, 30.5)], [(16, 31), (10, 32.6), (5, 32), (2, 29.5)], [(16, 31), (10, 32.6), (5.5, 31), (4, 27)]]   # watching: the tail sweeps the floor
+QUIVER = [[(12, 20), (11, 13), (11, 7), (12, 4), (14, 3.5)], [(12, 20), (11, 13), (11.5, 7), (11, 4), (9.5, 3.5)]]   # happy greeting: tail straight up, the tip quivering
+
 NEW_BUILDERS = {
     'knead1': knead('far'), 'knead2': knead('near'), 'groom': groom, 'belly': belly(False), 'bellySwat': belly(True),
     'scratch1': scratch(0), 'scratch2': scratch(3), 'puff': puff, 'flick1': flick(0), 'flick2': flick(3),
     'leap': leap(0), 'pounce': pounce, 'runA': leap(6), 'runB': gather, 'climb': climb, 'hang': hang,
     'fall': fall, 'splat': splat, 'swat': swat, 'cup': cup, 'snub': snub,
+    'front': front('open'), 'frontBlink': front('half'), 'frontShut': front('shut'),
+    **{f'curl{i + 1}': sit_tail(t) for i, t in enumerate(CURL)},
+    **{f'swish{i + 1}': sit_tail(t) for i, t in enumerate(SWISH)},
+    **{f'greet{i + 1}': (lambda t: lambda r: _stand_base(r, t))(t) for i, t in enumerate(QUIVER)},
 }
 VARIANTS = {'alert': ('sit', 'wide'), 'blink': ('sit', 'half'), 'purr': ('loaf', 'shut'), 'peek': ('sleep', 'half')}   # wide-eyed (box pop-up, staring up), slow blink, purring loaf, one eye opens
 NEW_POSES = list(NEW_BUILDERS) + list(VARIANTS)
@@ -335,9 +363,11 @@ def regions(r, cat):
                 if p in ('ear', 'tail', 'leg') and (p != 'leg' or y >= FLOOR - 5): k = 'x'
                 if p == 'far' and y >= FLOOR - 5: k = 'x'
                 if p in ('leg', 'far') and r.near_paw(x, y, 4.5): k = 'x'
-                if eyes != 'none' and (p == 'muzzle' or (p == 'head' and x >= hx + 1 and y >= hy - 1)): k = 'x'   # the mask is on the face, not the back of the head
+                if getattr(r, 'front', False):
+                    if p == 'muzzle' or (p == 'head' and abs(x + .5 - hx) <= 4 and y >= hy - 1): k = 'x'   # the mask, seen from the front
+                elif eyes != 'none' and (p == 'muzzle' or (p == 'head' and x >= hx + 1 and y >= hy - 1)): k = 'x'   # the mask is on the face, not the back of the head
             if p == 'ear' and pat != 'points': k = 'b' if pat != 'calico' else ('q' if x < hx else 'p')
-            if p in ('head', 'muzzle') and any(filled(x + dx, y + dy) and g[y + dy][x + dx] in ('body', 'chest', 'tail', 'leg') for dx, dy in ((0, 1), (-1, 0))):
+            if p in ('head', 'muzzle') and any(filled(x + dx, y + dy) and g[y + dy][x + dx] in ('body', 'chest', 'tail', 'leg') for dx, dy in (((0, 1),) if getattr(r, 'front', False) else ((0, 1), (-1, 0)))):
                 k = 'o' if eyes == 'shut' else ('s' if k in 'bl' else k)
             out[y][x] = k
     # inner ears
@@ -345,6 +375,17 @@ def regions(r, cat):
         for x in range(W):
             if eyes != 'none' and g[y][x] == 'ear' and all(filled(x + dx, y + dy) and g[y + dy][x + dx] == 'ear' for dx, dy in ((1, 0), (-1, 0), (0, -1))) and y > hy - 7:
                 out[y][x] = 'e'
+    if getattr(r, 'front', False):                     # facing you: two eyes, pupils toward the middle, a 2-px nose
+        ey = int(hy) - 1
+        for x0, pupil in ((int(hx) - 4, 1), (int(hx) + 2, 0)):
+            if eyes == 'open':
+                for dy in (0, 1): out[ey + dy][x0] = out[ey + dy][x0 + 1] = 'y'; out[ey + dy][x0 + pupil] = 'k'
+            elif eyes == 'half':
+                out[ey][x0] = out[ey][x0 + 1] = 'o'; out[ey + 1][x0] = out[ey + 1][x0 + 1] = 'y'; out[ey + 1][x0 + pupil] = 'k'
+            else:
+                out[ey + 1][x0] = out[ey + 1][x0 + 1] = 'o'
+        out[int(hy) + 2][int(hx) - 1] = out[int(hy) + 2][int(hx)] = 'n'
+        eyes = 'none'                                   # the side-on face below is skipped
     # face: side-on, so only the near eye shows (the far one is hidden behind the muzzle)
     ex, ey, nx, ny = int(round(hx + 2)), int(round(hy - 0.5)), int(round(hx + 6)), int(round(hy + 1))
     if eyes == 'none': pass
