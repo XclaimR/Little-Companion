@@ -241,3 +241,108 @@ public func simulateBird(seed: UInt64, hours: Double = 24, dt: Double = 0.2, spe
     }
     return r
 }
+
+/// One cat's day: its tree at the left, a short window standing on the floor beside it (a stepping stone), a wider one
+/// a little higher behind it, a tall editor out of reach, the box turning up, a few clicks and a cursor that wanders.
+/// Checks what "leave it alone for hours and nothing goes wrong" needs, and that it only leaps as far as a cat can.
+public func simulateCat(seed: UInt64, name: String = "miso", hours: Double = 24, dt: Double = 0.2, reduceMotion: Bool = false) -> SimReport {
+    let width = 1440.0, topY = 25.0, floorY = 830.0
+    var brain = Brain(seed: seed, species: .cat)
+    brain.s.objects = catHome(minX: 40, maxX: width - 40)
+    brain.adoptCat(name)
+    brain.s.x = 500
+    var world = SplitMix(seed: seed ^ 0xCA75)
+    var r = SimReport(seed: seed, hours: hours, personality: brain.s.personality)
+    let startHour = 8.0
+    var idle = 0.0, cursor: (Double, Double)? = nil, nextCursorChange = 0.0
+    var lastStarted = -1.0, lastActivity = brain.s.activity, nextTimeline = 0.0
+    var busySince: Double? = nil, wasFlying = false, lastPerch: String? = nil
+    var goneFor = 0.0, stuckSince = 0.0, stuckStarted = -1.0, boxSeenAt: Double? = nil, boxVisited = false
+    var t = 0.0
+    while t < hours * 3600 {
+        let hour = (startHour + t / 3600).truncatingRemainder(dividingBy: 24)
+        let atDesk = (hour >= 9 && hour < 12.5) || (hour >= 13.5 && hour < 18.5)
+        idle = atDesk ? (Double.random(in: 0...1, using: &world) < 0.02 ? 0 : idle + dt).truncatingRemainder(dividingBy: 90) : idle + dt
+        if t >= nextCursorChange {
+            nextCursorChange = t + Double.random(in: 2...30, using: &world)
+            cursor = atDesk ? (Double.random(in: 40...(width - 40), using: &world), Double.random(in: 60...820, using: &world)) : nil
+        }
+        // A short window on the floor (14:00–14:10 minimised), a wider one stepping up from it (dragged at :30), a tall editor.
+        let m = (hour - floor(hour)) * 60
+        var wins: [Win] = []
+        wins.append(Win(id: 1, box: Box(x: 200, y: 100, w: 900, h: 440)))
+        let drag = m >= 30 && m < 30.05 ? (m - 30) / 0.05 * 120 : m >= 30.05 ? 120 : 0
+        wins.insert(Win(id: 3, box: Box(x: 520 + drag, y: floorY - 190, w: 520, h: 190)), at: 0)
+        if !(hour >= 14 && hour < 14 + 10.0 / 60) { wins.insert(Win(id: 2, box: Box(x: 150, y: floorY - 120, w: 400, h: 120)), at: 0) }
+        let busy = (hour >= 10 && hour < 10 + 20.0 / 60)
+        var env = Environment(minX: 40, maxX: width - 40, hour: hour, userIdle: idle, cursorX: cursor?.0, systemBusy: busy, reduceMotion: reduceMotion)
+        env.cursorY = cursor?.1; env.floorY = floorY; env.topY = topY; env.windows = wins
+        if atDesk && Double.random(in: 0...1, using: &world) < dt / 1800 { brain.poke(env: env) }
+
+        let before = brain.s.flight
+        brain.update(dt: dt, env: env)
+        let s = brain.s
+        r.actTime[s.activity.act, default: 0] += dt
+        if s.activity.started != lastStarted {
+            lastStarted = s.activity.started; r.decisions += 1
+            r.interactions["\(lastActivity.act.rawValue)\(lastActivity.target.map { ":" + $0 } ?? "")", default: 0] += 1
+            lastActivity = s.activity
+        }
+        if t >= nextTimeline {
+            nextTimeline += 3600
+            let h = Int(hour), mm = Int((hour - Double(h)) * 60)
+            r.timeline.append(String(format: "%02d:%02d %@ %@", h, mm, s.activity.act.rawValue, s.perch ?? "air"))
+        }
+        if let f = s.flight, f != before, s.time - f.start < 0.3 {   // a new leap: never higher or further down than a cat goes
+            r.flights += 1
+            if f.kind == .fall { r.falls += 1 }
+            if f.kind == .fly {
+                r.jumps += 1
+                let rise = f.y0 - f.y1
+                if rise > Brain.catUp + 0.5 { r.failures.append("leapt \(Int(rise)) pt up at t=\(Int(t))s") }
+                if -rise > Brain.catDrop + 0.5 { r.failures.append("jumped \(Int(-rise)) pt down at t=\(Int(t))s") }
+                if reduceMotion { r.failures.append("leapt under Reduce Motion at t=\(Int(t))s") }
+            }
+        }
+        wasFlying = s.flight != nil
+        if s.perch != lastPerch, let p = s.perch, p.hasPrefix("w:") {
+            r.windowVisits += 1
+            if reduceMotion { r.failures.append("onto a window under Reduce Motion at t=\(Int(t))s") }
+        }
+        lastPerch = s.perch
+        if s.rideSince != nil && s.rideLast == s.time { r.rides += 1 }
+        if s.box != nil && boxSeenAt == nil { boxSeenAt = t }
+        if s.perch == "box" { boxVisited = true }
+        let tucked = s.perch == "cubby"
+        busySince = busy && !tucked ? (busySince ?? t) : nil
+        if let since = busySince, t - since > 120, ![.eat, .drink].contains(s.activity.act) {
+            r.failures.append("still out 2 min into a busy spell at t=\(Int(t))s (\(s.activity.act))"); busySince = t
+        }
+        let n = s.needs
+        for (nm, v) in [("hunger", n.hunger), ("thirst", n.thirst), ("tiredness", n.tiredness), ("boredom", n.boredom)] where !(0...1).contains(v) || v.isNaN {
+            r.failures.append("\(nm) out of range: \(v) at t=\(Int(t))s")
+        }
+        let y = s.y ?? floorY
+        if !(0...width).contains(s.x) || !(topY...floorY).contains(y) || s.x.isNaN || y.isNaN { r.failures.append("cat off-screen (\(Int(s.x)), \(Int(y))) at t=\(Int(t))s") }
+        for o in s.objects where !(0...width).contains(o.x) || o.x.isNaN { r.failures.append("\(o.id) off-screen at t=\(Int(t))s") }
+        if let p = s.perch, let id = Int(p.dropFirst(2)), p.hasPrefix("w:") {
+            if let w = wins.first(where: { $0.id == id }) {
+                if abs(y - w.box.y) > 0.5 { r.failures.append("on a window but \(Int(abs(y - w.box.y))) pt off its top at t=\(Int(t))s") }
+                goneFor = 0
+            } else { goneFor += dt; if goneFor > 1 { r.failures.append("on a window that's gone at t=\(Int(t))s"); goneFor = 0 } }
+        }
+        let asleep = s.activity.act == .sleep || s.activity.act == .kennel
+        if s.activity.started != stuckStarted || asleep || s.flight != nil || s.activity.act == .box { stuckStarted = s.activity.started; stuckSince = t }
+        if t - stuckSince > 20 * 60 { r.failures.append("stuck awake doing \(s.activity.act) for 20 min at t=\(Int(t))s [phase \(s.activity.phase ?? "-") perch \(s.perch ?? "nil") dest \(s.activity.destX.map { Int($0) } ?? -1) left \(Int(s.activity.remaining)) route \(s.route ?? []) hang \(s.hangUntil != nil) x \(Int(s.x)) y \(Int(s.y ?? -1))]"); stuckSince = t }
+        t += dt
+    }
+    if hours >= 24 {
+        let sleep = r.share(.sleep) + r.share(.kennel) * 0.5
+        if sleep < 0.35 || sleep > 0.85 { r.failures.append(String(format: "slept %.0f%% of the day (expected 35–85%%)", sleep * 100)) }
+        for a in Act.allCases where a != .sleep && r.share(a) > 0.3 { r.failures.append(String(format: "%@ took %.0f%% of the day", a.rawValue, r.share(a) * 100)) }
+        let awake = Set(r.actTime.filter { $0.key != .sleep && $0.value > 60 }.keys)
+        if awake.count < 8 { r.failures.append("only \(awake.count) different activities in a day") }
+        if let seen = boxSeenAt, !boxVisited, seen < hours * 3600 - 3 * 3600 { r.failures.append("never went into its box") }
+    }
+    return r
+}

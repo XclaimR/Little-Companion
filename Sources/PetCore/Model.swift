@@ -33,11 +33,13 @@ public enum Kind: String, Codable, CaseIterable, Sendable, CodingKeyRepresentabl
     case tree, seedDish, waterDish   // a bird's home: its tree (branches, birdhouse, swing, bell) and its dishes
     case oak, mouse, pinecone, feather, log   // an owl's: its hollow oak, its toy mouse, a pinecone to bat, a log perch (feather: retired, kept so older saves load)
     case rattan                               // a parrot's woven ball: carried in its beak and dropped to watch it bounce
+    case catTree, box, yarn, crinkle          // a cat's: its tree (cubby, scratching post, top perch, feather wand), the cardboard box that turns up, its toys
     /// A dog's kinds, in the order its innate tastes are rolled (bird kinds come after, so a dog's seed rolls the same dog).
     public static let dogKinds: [Kind] = [.bed, .rug, .foodBowl, .waterBowl, .ball, .plush, .rope, .kennel, .floor]
     /// A bird's kinds in the order they're rolled (later kinds come after, so a bird's seed rolls the same bird).
     public static let birdKinds: [Kind] = dogKinds + [.tree, .seedDish, .waterDish]
     public var isToy: Bool { self == .ball || self == .plush || self == .rope }
+    public var isCatToy: Bool { self == .yarn || self == .crinkle }
     public var isSleepSpot: Bool { self == .bed || self == .rug }
 }
 
@@ -47,6 +49,7 @@ public struct PetObject: Codable, Sendable, Identifiable, Equatable {
     public var x: Double // centre, points along the floor
     public var addedAt: Double
     public var vx: Double? = nil   // rolling (a kicked ball): points/s; nil at rest. Optional so older saves load.
+    public var y: Double? = nil    // a cat's toy up on a window top or its tree: its bottom in screen points (nil: on the floor)
     public init(id: String, kind: Kind, x: Double, addedAt: Double = -1e9) {
         self.id = id; self.kind = kind; self.x = x; self.addedAt = addedAt
     }
@@ -55,18 +58,20 @@ public struct PetObject: Codable, Sendable, Identifiable, Equatable {
 public enum Act: String, Codable, CaseIterable, Sendable, CodingKeyRepresentable {
     case idle, sit, lookAround, wander, sniff, sleep, stretch, groom, eat, drink, play, carry, zoomies, greet, react, follow, kennel
     case fly, hop, peck, splash, swing, bell   // a bird's: off to another perch, hopping along it, pecking the floor, bathing, its swing and bell
-    case hunt, hoot                            // an owl's: stalking and pouncing on its mouse; hooting at dusk and dawn
+    case hunt, hoot                            // an owl's: stalking and pouncing on its mouse; hooting at dusk and dawn (a cat hunts butterflies)
+    case knead, scratch, box, climb, stalk, snub   // a cat's: kneading, the scratching post, its cardboard box, going up high, stalking your cursor, "where were you"
 
     /// Running pace (Activity.running), points/s.
     static let runSpeed = 130.0
     /// Walking pace, points/s. Running is `runSpeed`; zoomies are always a sprint.
-    var speed: Double { switch self { case .zoomies: 170; case .greet, .follow: 50; default: 42 } }
+    var speed: Double { switch self { case .zoomies: 170; case .greet, .follow: 50; case .stalk: 20; default: 42 } }   // a cat creeps when it stalks
 
     /// Minimum seconds before the same act scores normally again.
     var cooldown: Double {
         switch self {
         case .zoomies: 1800; case .greet: 600; case .follow: 90; case .kennel: 1800; case .eat: 1200; case .drink: 600; case .stretch: 120
-        case .splash: 1800; case .swing: 1200; case .bell: 1200; case .hunt: 1200; case .hoot: 900; default: 0
+        case .splash: 1800; case .swing: 1200; case .bell: 1200; case .hunt: 1200; case .hoot: 900
+        case .knead: 600; case .scratch: 900; case .box: 240; case .climb: 600; case .stalk: 900; default: 0
         }
     }
 
@@ -79,6 +84,7 @@ public enum Act: String, Codable, CaseIterable, Sendable, CodingKeyRepresentable
         case .zoomies: 6...12; case .greet: 5...12; case .react: 1...1.5; case .follow: 6...14; case .kennel: 180...900
         case .fly: 4...20; case .hop: 3...8; case .peck: 8...25; case .splash: 5...10; case .swing: 15...45; case .bell: 3...7
         case .hunt: 10...10; case .hoot: 5...9
+        case .knead: 8...20; case .scratch: 4...9; case .box: 90...600; case .climb: 40...180; case .stalk: 6...20; case .snub: 50...70
         }
     }
 }
@@ -191,6 +197,27 @@ public struct DogState: Codable, Sendable, Equatable {
     public var boutUntil: Double?       // preening comes in bouts, with pauses to look round between them
     public var zoomVX: Double?, zoomVY: Double?   // on a joy flight: its velocity (it steers, turning at a limited rate)
     public var wasClear: Bool?          // the desktop was fairly clear last tick (to notice you arriving on it)
+    // A cat's (see Cat.swift); nil otherwise.
+    public var name: String?            // which cat: its flavour of personality (miso, inky, clover, earl)
+    public var bond: Double?            // earned affection, 0...1: grows with time near you, fades while you're away
+    public var bondFloor: Double?       // it never fades below this (a share of the best it has been)
+    public var route: [String]?         // perches still to leap to on the way somewhere
+    public var goalX: Double?           // where along the last perch it's going
+    public var box: CatBox?             // today's cardboard box, while it's out
+    public var nextBoxAt: Double?       // when the next box turns up
+    public var landAt: Double?          // landed from a fall at this time
+    public var splat: Bool?             // ...flat on its belly (clumsy), rather than on its feet
+    public var hangUntil: Double?       // came up short on a jump: hanging on to the edge until then
+    public var peekUntil: Double?       // one eye open (clicked while asleep)
+    public var purrUntil: Double?       // purring (a tiny silent shiver)
+    public var snubPending: Bool?       // you were away a long time: it'll turn its back when you're back
+    public var stalkX: Double?          // stalking: where the cursor was when it started (it never follows far)
+    public var lastCursorY: Double?
+    public var cursorMovedAt: Double?   // the cursor last moved at this time
+    public var swatUntil: Double?       // a playful swat (belly-up, clicked again)
+    public var fadeIn: String?, fadeAt: Double?   // a toy that has just appeared up on a window top
+    public var wandAt: Double?          // the feather wand was last batted at this time (it swings)
+    public var tail: String?, tailUntil: Double?  // a tail mood for a moment: "puff" (startled), "flick" (annoyed)
 }
 
 /// What the outside world tells the brain each tick.
@@ -221,6 +248,15 @@ public struct Environment: Sendable {
 }
 
 public enum Anim: String, Sendable { case stand, walk, run, zoom, sit, sleep, eat, drink, sniff, play, stretch, hop }
+
+/// A cat's look this moment, for the renderer (which animates the two- and three-frame ones).
+public enum CatLook: String, Sendable {
+    case stand, walk, run, sit, loaf, sleep, crouch, stretch, knead, groom, belly, bellySwat, scratch, puff, flick
+    case leap, pounce, climb, hang, fall, twist, splat, swat, cup, snub, front, frontBlink, curl, swish, greet
+    case eat, drink, alert, purr, peek, carry
+}
+/// Which of the box moments it's having.
+public enum BoxMoment: String, Sendable { case peek, squeezed, paws, popUp, tail, tipped }
 
 /// What the renderer draws.
 public struct Pose: Sendable, Equatable {
@@ -260,6 +296,12 @@ public struct Pose: Sendable, Equatable {
     public var toy = false                  // ...at its toy mouse (else at prey)
     public var caught = false               // it has its prey under its wings
     public var preening = false             // mid-bout (between bouts it stops and looks round)
+    // A cat's
+    public var cat: CatLook? = nil
+    public var purr = false                 // a tiny shiver
+    public var boxMoment: BoxMoment? = nil  // in its box, and how
+    public var landed: Double? = nil        // seconds since it landed from a fall (dust puff, then grooming)
+    public var lookY: Double? = nil         // where the cursor is (a peeking cat's eyes follow it)
 }
 
 /// Keeps a home tidy: a kennel exists, nothing overlaps the kennel, and everything sits inside the floor's range.

@@ -2,7 +2,7 @@ import Foundation
 
 /// What kind of pet. One engine: a species is its acts, its home and how it moves (dogs walk the floor;
 /// birds hop and fly between perches at different heights; owls are birds that live by night).
-public enum Species: String, Codable, Sendable { case dog, bird, owl }
+public enum Species: String, Codable, Sendable { case dog, bird, owl, cat }
 
 /// A rectangle in screen points, top-left origin (PetCore stays free of CoreGraphics).
 public struct Box: Codable, Sendable, Equatable {
@@ -50,7 +50,7 @@ public struct Toss: Codable, Sendable, Equatable {
 
 /// Something small that's alive on the floor: a beetle scuttling about or a moth fluttering low. A hungry owl hunts it.
 public struct Prey: Codable, Sendable, Equatable {
-    public enum Kind: String, Codable, Sendable { case beetle, moth }
+    public enum Kind: String, Codable, Sendable { case beetle, moth, butterfly }
     public var kind: Kind
     public var x: Double, vx: Double
     public var h = 0.0               // a moth's height above the floor
@@ -61,7 +61,7 @@ public struct Prey: Codable, Sendable, Equatable {
 /// A flight is a quadratic Bézier from (x0, y0) through the pull of (vx, vy) to (x1, y1); a fall drops under gravity;
 /// a recovery is a few hard flaps that catch it in the air.
 public struct Flight: Codable, Sendable, Equatable {
-    public enum Kind: String, Codable, Sendable { case fly, fall, recover }
+    public enum Kind: String, Codable, Sendable { case fly, fall, recover, climb }   // climb: a cat walking up or down (a side edge, or its tree under Reduce Motion)
     public var kind: Kind
     public var x0, y0, x1, y1, vx, vy: Double
     public var start, len: Double
@@ -571,6 +571,7 @@ extension Brain {
             }
         case .fall: s.x = f.x0 + (f.x1 - f.x0) * t; s.y = f.y0 + (f.y1 - f.y0) * t * t
         case .recover: s.x = f.x0 + (f.x1 - f.x0) * t; s.y = f.y0 + (f.y1 - f.y0) * sin(t * .pi / 2)
+        case .climb: s.x = f.x0 + (f.x1 - f.x0) * t; s.y = f.y0 + (f.y1 - f.y0) * t
         }
         if f.kind == .fly, abs(f.x1 - f.x0) > 2 { s.facing = f.x1 > f.x0 ? 1 : -1 }
     }
@@ -815,6 +816,7 @@ extension Brain {
             switch f.kind {
             case .fall: p.flight = .fall
             case .recover: p.flight = .recover
+            case .climb: p.flight = .flap   // (cats only)
             case .fly:
                 if t < 0 { p.flight = .takeoff }
                 else if f.to == "zoom" {   // steering about: flaps climbing, glides swooping down (an owl glides most of the way)

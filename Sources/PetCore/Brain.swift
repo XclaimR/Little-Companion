@@ -16,7 +16,7 @@ public struct Brain: Sendable {
         var rng = SplitMix(seed: seed)
         let p = Personality.random(&rng)
         var innate: [Kind: Double] = [:]
-        for k in species == .owl ? Kind.allCases : species == .bird ? Kind.birdKinds : Kind.dogKinds { innate[k] = Double.random(in: -0.5...0.8, using: &rng) }
+        for k in species == .owl || species == .cat ? Kind.allCases : species == .bird ? Kind.birdKinds : Kind.dogKinds { innate[k] = Double.random(in: -0.5...0.8, using: &rng) }
         s = DogState(personality: p, innate: innate,
                      activity: Activity(act: .idle, target: nil, destX: nil, remaining: 3, started: 0), rng: rng)
         if species != .dog { s.species = species; s.perch = "floor" }
@@ -28,6 +28,7 @@ public struct Brain: Sendable {
 
     public mutating func update(dt: Double, env: Environment) {
         if isBird { updateBird(dt, env); return }
+        if isCat { updateCat(dt, env); return }
         s.time += dt
         let circ = Self.sleepiness(hour: env.hour)
         calm = env.reduceMotion
@@ -120,6 +121,7 @@ public struct Brain: Sendable {
     /// cursor isn't near the floor the dog says hello where it is: up from a light doze, sits facing you and wags.
     public mutating func welcomeBack(env: Environment) {
         if isBird { birdWelcome(env); return }
+        if isCat { catWelcome(env); return }
         s.greetBoostUntil = s.time + 180
         guard env.cursorX == nil else { return }   // the cursor's near: it may come and greet you properly
         let a = s.activity
@@ -143,6 +145,7 @@ public struct Brain: Sendable {
     /// A click on the dog: a nudge it may ignore, never a command.
     public mutating func poke(env: Environment) {
         if isBird { birdPoke(env); return }
+        if isCat { catPoke(env); return }
         let a = s.activity
         if a.act == .kennel && a.kennel != .door { return }   // can't be clicked while it's in its kennel
         if a.act == .sleep && a.destX == nil {
@@ -180,6 +183,13 @@ public struct Brain: Sendable {
             if act == .zoomies { s.activity.phase = "laps:24" }   // testing: a long joy flight to watch
             return
         }
+        if isCat {
+            if act == .eat { s.needs.hunger = max(s.needs.hunger, 0.7) }
+            if act == .drink { s.needs.thirst = max(s.needs.thirst, 0.7) }
+            if act == .sleep { s.needs.tiredness = max(s.needs.tiredness, 0.6) }
+            finish(); catStart(act, target: target, env)
+            return
+        }
         finish(); start(act, target: target, env)
         if act == .kennel, s.objects.contains(where: { $0.id == target }) { s.activity.running = true }
         if act == .sleep { s.needs.tiredness = max(s.needs.tiredness, 0.6); s.nextDream = s.time + 4 }   // dream soon, for testing
@@ -198,6 +208,7 @@ public struct Brain: Sendable {
         var spot = s.objects.filter { $0.kind.isSleepSpot }.max { pref($0) < pref($1) }
         if let o = spot, pref(o) < floorPref { spot = nil } // prefers the floor
         if isBird { birdResume(); return }
+        if isCat { catResume(secs); return }
         if let spot { s.x = spot.x }
         s.carrying = nil
         s.activity = Activity(act: .sleep, target: spot?.id, destX: nil, remaining: rand(20...90), started: s.time)
@@ -206,6 +217,7 @@ public struct Brain: Sendable {
 
     public var pose: Pose {
         if isBird { return birdPose }
+        if isCat { return catPose }
         let a = s.activity
         let anim: Anim
         if a.destX != nil {
@@ -375,7 +387,7 @@ public struct Brain: Sendable {
             s.pendingCarry = nil
             if s.objects.contains(where: { $0.id == t }) { start(.carry, target: t, env); return }
         }
-        let c = isBird ? birdCandidates(env) : candidates(env)
+        let c = isBird ? birdCandidates(env) : isCat ? catCandidates(env) : candidates(env)
         lastScores = c.sorted { $0.score > $1.score }.prefix(6).map { "\($0.act.rawValue)\($0.target.map { ":" + $0 } ?? "") \(String(format: "%.2f", $0.score))" }
         let pick: Candidate
         if rand(0...1) < 0.03 {
@@ -388,7 +400,7 @@ public struct Brain: Sendable {
             for (i, wi) in w.enumerated() { r -= wi; if r <= 0 { chosen = c[i]; break } }
             pick = chosen
         }
-        if isBird { birdStart(pick.act, target: pick.target, env) } else { start(pick.act, target: pick.target, env) }
+        if isBird { birdStart(pick.act, target: pick.target, env) } else if isCat { catStart(pick.act, target: pick.target, env) } else { start(pick.act, target: pick.target, env) }
     }
 
     mutating func start(_ act: Act, target: String?, _ env: Environment) {
