@@ -49,8 +49,6 @@ public struct CatState: PetState {
     public var bondFloor: Double?       // it never fades below this (a share of the best it has been)
     public var route: [String]?         // perches still to leap to on the way somewhere
     public var goalX: Double?           // where along the last perch it's going
-    public var box: CatBox?             // today's cardboard box, while it's out
-    public var nextBoxAt: Double?       // when the next box turns up
     public var landAt: Double?          // landed from a fall at this time
     public var splat: Bool?             // ...flat on its belly (clumsy), rather than on its feet
     public var hangUntil: Double?       // came up short on a jump: hanging on to the edge until then
@@ -65,15 +63,6 @@ public struct CatState: PetState {
     public var wandAt: Double?          // the feather wand was last batted at this time (it swings)
     public var tail: String?, tailUntil: Double?  // a tail mood for a moment: "puff" (startled), "flick" (annoyed)
     var airborne: Bool { flight != nil }
-}
-
-/// Today's cardboard box: where it sits on the floor, what kind it is, and until when it's out.
-public struct CatBox: Codable, Sendable, Equatable {
-    public enum Style: String, Codable, Sendable { case big, small, tipped }
-    public var x: Double
-    public var style: Style
-    public var until: Double
-    public var visited = false
 }
 
 /// The cat tree's stand heights and spots, in points from the tree's centre and up from the floor.
@@ -99,14 +88,14 @@ public func repairCatHome(_ objects: inout [PetObject], minX: Double, maxX: Doub
     let home: [(String, Kind, Double)] = [("cattree", .catTree, tx), ("food", .foodBowl, tx + 78), ("water", .waterBowl, tx + 104),
                                           ("yarn", .yarn, minX + (maxX - minX) * 0.42), ("crinkle", .crinkle, minX + (maxX - minX) * 0.68)]
     for (id, kind, x) in home where !objects.contains(where: { $0.kind == kind }) { objects.append(PetObject(id: id, kind: kind, x: x)) }
-    objects.removeAll { $0.kind == .box }   // a box only exists while it's out (the brain puts it back)
+    objects.removeAll { $0.kind == .box }   // the cardboard box was retired: older saves may still have one
     for i in objects.indices {
         if let (_, kind, x) = home.first(where: { $0.1 == objects[i].kind }), !kind.isCatToy { objects[i].x = x; continue }
         objects[i].x = min(max(objects[i].x, tx + 140), maxX); objects[i].y = nil; objects[i].vx = nil
     }
 }
 
-/// A cat's brain: floor, its tree, its box and window tops, reached by leaps a cat could make.
+/// A cat's brain: floor, its tree and window tops, reached by leaps a cat could make.
 public struct CatBrain: PetBrain {
     public var s: CatState
     public internal(set) var lastScores: [String] = []
@@ -163,7 +152,6 @@ public struct CatBrain: PetBrain {
         default: break
         }
         s.personality = p
-        s.nextBoxAt = s.time + rand(1800...(4 * 3600))   // the first box turns up on its first day
     }
 
     /// A cat's day: lots of naps by day (most after lunch), lively at dawn and dusk, a little restless late at night.
@@ -183,7 +171,7 @@ public struct CatBrain: PetBrain {
     /// The surface of a perch (screen y), or nil for a window that has gone.
     func catY(_ perch: String, _ env: Environment) -> Double? {
         switch perch {
-        case "floor", "box": return env.floorY
+        case "floor": return env.floorY
         case "roof": return env.floorY - CatTree.roof.h
         case "top": return env.floorY - CatTree.top.h
         case "cubby": return env.floorY - CatTree.cubby.h
@@ -198,7 +186,6 @@ public struct CatBrain: PetBrain {
         case "roof": return catTreeX + CatTree.roof.from ... catTreeX + CatTree.roof.to
         case "top": return catTreeX + CatTree.top.from ... catTreeX + CatTree.top.to
         case "cubby": let x = catTreeX + CatTree.cubby.dx; return x...x
-        case "box": return s.box.map { $0.x...$0.x }
         default: return windowRange(perch, env)
         }
     }
@@ -207,10 +194,10 @@ public struct CatBrain: PetBrain {
     func catNodes(_ env: Environment) -> [String] { ["floor", "roof", "top"] + perchableWindows(env).map { "w:\($0.win.id)" } }
 
     /// One leap from one perch to another: up at most `catUp`, down at most `catDrop`, across a gap of at most `catGap`.
-    /// Its cubby and its box are hopped into from the floor. Under Reduce Motion it only steps up and down its tree.
+    /// Its cubby is climbed into from the floor. Under Reduce Motion it only steps up and down its tree.
     func canLeap(_ from: String, _ to: String, _ env: Environment) -> Bool {
         if from == to { return false }
-        if ["cubby", "box"].contains(from) || ["cubby", "box"].contains(to) { return (from == "floor" || to == "floor") && catRange(to, env) != nil }
+        if from == "cubby" || to == "cubby" { return from == "floor" || to == "floor" }
         guard let y0 = catY(from, env), let y1 = catY(to, env), let r0 = catRange(from, env), let r1 = catRange(to, env) else { return false }
         let rise = y0 - y1
         if calm { return Set(["floor", "roof", "top"]).isSuperset(of: [from, to]) && abs(rise) < Self.catUp }
@@ -383,7 +370,7 @@ public struct CatBrain: PetBrain {
             s.activity.phase = "landed"; s.activity.remaining = s.splat == true ? 2 : 0.8
             return
         }
-        if f.kind == .fly && f.to != "box" { s.wobbleUntil = s.time + 0.25 }   // soaking up the landing (not into its box)
+        if f.kind == .fly { s.wobbleUntil = s.time + 0.25 }   // soaking up the landing
         var a = s.activity
         if !catStep(&a, env) { catArrive(&a, env) }
         s.activity = a
@@ -430,10 +417,6 @@ public struct CatBrain: PetBrain {
         c.append(.init(act: .sleep, target: "top", score: sleepBase * 1.3 * f(tree.map { pref($0) } ?? 0)))
         c.append(.init(act: .sleep, target: "cubby", score: sleepBase * 0.6 * (0.5 + p.independence)))
         c.append(.init(act: .sleep, target: nil, score: sleepBase * 0.5 * f(floorPref)))
-        if let b = s.box {
-            c.append(.init(act: .box, target: "box", score: b.visited ? 0.25 * (0.4 + p.curiosity) * calmish : 6))   // a new box is always investigated
-            c.append(.init(act: .sleep, target: "box", score: sleepBase * 0.9))
-        }
         c.append(.init(act: .kennel, target: "cubby", score: env.systemBusy ? 8 : 0.04 * (0.3 + p.independence) * (0.3 + n.tiredness)))
         if let bowl = object(.foodBowl) { c.append(.init(act: .eat, target: bowl.id, score: pow(n.hunger, 2) * 5 * fl.food * (n.hunger < 0.2 ? 0.05 : 1))) }
         if let bowl = object(.waterBowl) { c.append(.init(act: .drink, target: bowl.id, score: pow(n.thirst, 2) * 5 * (n.thirst < 0.25 ? 0.05 : 1))) }
@@ -483,7 +466,6 @@ public struct CatBrain: PetBrain {
         case .scratch: go = ("floor", catTreeX + CatTree.post)
         case .sleep where target == "top", .knead where target == "top": go = ("top", catTreeX + 16)
         case .sleep where target == "cubby", .kennel: go = ("cubby", nil)
-        case .sleep where target == "box", .box: if s.box != nil { go = ("box", nil) }
         case .sleep: go = ("floor", rand(env.minX...env.maxX))
         case .play where target == "wand": go = ("roof", catTreeX + CatTree.wand.dx - 28)
         case .play, .carry: if let o { go = ("floor", o.x + (s.x < o.x ? -26 : 26)) }
@@ -496,7 +478,7 @@ public struct CatBrain: PetBrain {
         case .climb:
             let spots = catNodes(env).filter { $0 != here && $0 != "floor" && $0 != "roof" }
             if spots.isEmpty { a.remaining = 0; break }
-            let pick = spots[Int.random(in: spots.indices, using: &s.rng)]
+            let pick = target.flatMap { spots.contains($0) ? $0 : nil } ?? spots[Int.random(in: spots.indices, using: &s.rng)]   // (testing: a given spot)
             let side = rand(0...1) < 0.2   // now and then up a short window's side edge
             if catRoute(to: pick, env, side: side) == nil {   // out of reach: sits below it, staring up, tail twitching, then gives up
                 a.phase = "stare"; a.remaining = rand(8...14)
@@ -523,7 +505,6 @@ public struct CatBrain: PetBrain {
         switch a.act {
         case .scratch: s.facing = -1
         case .kennel: a.kennel = .inside
-        case .box: if var b = s.box { b.visited = true; s.box = b }
         case .play where a.target == "wand": s.facing = 1
         case .sit where a.target == "you", .greet, .knead where a.target == "you":
             if let cx = env.cursorX { s.facing = cx >= s.x ? 1 : -1 }
@@ -616,11 +597,6 @@ public struct CatBrain: PetBrain {
             }
         case .hunt: huntTick(&a, env)
         case .stalk: stalkTick(&a, env)
-        case .box:
-            let near = env.cursorX.map { cx in env.cursorY.map { hypot(cx - s.x, $0 - env.floorY) < 160 } ?? false } ?? false
-            if a.phase == "pop" { if s.time - (s.huntAt ?? 0) > 1.4 { a.phase = nil } }
-            else if near, s.time - (s.cursorMovedAt ?? -1e9) < 0.3, s.time >= (s.nextRoll ?? 0) { a.phase = "pop"; s.huntAt = s.time; s.nextRoll = s.time + 20 }
-            else if rand(0...1) < dt / 25 { a.phase = a.phase == "paws" || mood < 0.55 ? nil : "paws" }
         case .groom, .knead, .sit, .idle, .snub: break
         default: break
         }
@@ -708,7 +684,7 @@ public struct CatBrain: PetBrain {
         s.needs.clamp()
         decayPreferences(dt)
         updateBond(dt, env)
-        updateBoxAndToys(dt, env)
+        updateToys(dt, env)
         if s.emote != nil && s.time > s.emoteUntil { s.emote = nil }
         if let at = s.jumpAt, s.time - at >= (s.jumpLen ?? 0) + Brain.jumpLand { s.jumpAt = nil }
         if let tu = s.tailUntil, s.time > tu { s.tail = nil; s.tailUntil = nil }
@@ -795,19 +771,8 @@ public struct CatBrain: PetBrain {
         s.bondFloor = max(s.bondFloor ?? 0.05, 0.4 * bond)
     }
 
-    /// The box turns up every day or two for a few hours; batted toys roll; toys knocked off fall and bounce;
-    /// a butterfly flutters about (and away).
-    mutating func updateBoxAndToys(_ dt: Double, _ env: Environment) {
-        if s.box == nil, s.time >= (s.nextBoxAt ?? 0) {
-            let lo = catTreeX + 170, hi = max(lo, env.maxX - 60)
-            let r = rand(0...1)
-            s.box = CatBox(x: rand(lo...hi), style: r < 0.5 ? .big : r < 0.75 ? .small : .tipped, until: s.time + rand((2 * 3600)...(5 * 3600)))
-            s.objects.removeAll { $0.kind == .box }
-            s.objects.append(PetObject(id: "box", kind: .box, x: s.box!.x, addedAt: s.time))
-        } else if let b = s.box, s.time > b.until + (b.visited ? 0 : 8 * 3600), s.perch != "box" {   // it stays until the cat has had a look
-            s.box = nil; s.objects.removeAll { $0.kind == .box }
-            s.nextBoxAt = s.time + rand((24 * 3600)...(48 * 3600))
-        }
+    /// Batted toys roll; toys knocked off fall and bounce; a butterfly flutters about (and away).
+    mutating func updateToys(_ dt: Double, _ env: Environment) {
         for i in s.objects.indices where s.objects[i].y == nil { if let v = s.objects[i].vx { roll(i, v, dt, env) } }
         if let t = s.toss, let i = s.objects.firstIndex(where: { $0.id == t.id }) {
             let e = s.time - t.at, T = t.duration(floorY: env.floorY)
@@ -935,7 +900,6 @@ public struct CatBrain: PetBrain {
         case .sleep:
             p.anim = .sleep; p.emote = "z"
             p.cat = s.time < (s.peekUntil ?? 0) ? .peek : .sleep
-            if s.perch == "box" { p.boxMoment = .tail }
         case .kennel: p.cat = s.time < (s.peekUntil ?? 0) ? .peek : s.needs.tiredness > 0.3 ? .sleep : .loaf; if p.cat == .sleep { p.anim = .sleep }
         case .eat: p.cat = .eat
         case .drink: p.cat = .drink
@@ -954,10 +918,6 @@ public struct CatBrain: PetBrain {
         case .hunt:
             switch a.phase { case "cup"?, "peek"?: p.cat = .cup; case "watch"?: p.cat = .alert; default: p.cat = swat ? .swat : .swish }
         case .stalk: p.cat = .crouch; p.wobble = a.phase == "wiggle"   // the rump wiggle
-        case .box:
-            let style = s.box?.style ?? .big
-            p.boxMoment = style == .small ? .squeezed : style == .tipped ? .tipped : a.phase == "pop" ? .popUp : a.phase == "paws" ? .paws : .peek
-            p.cat = p.boxMoment == .popUp ? .alert : p.boxMoment == .squeezed || p.boxMoment == .tipped ? .loaf : .sit
         case .react:
             switch a.phase {
             case "belly"?: p.cat = swat ? .bellySwat : .belly
@@ -987,17 +947,19 @@ public struct CatBrain: PetBrain {
         s.activity = Activity(act: .climb, target: nil, destX: nil, remaining: 60, started: s.time)
     }
 
+    /// Testing: on a window top, a toy turns up beside it to bat along and knock off.
+    public mutating func debugKnockOff(env: Environment) {
+        guard windowID(s.perch) != nil, s.flight == nil, let i = s.objects.firstIndex(where: { $0.kind.isCatToy && $0.y == nil }) else { return }
+        finish()
+        s.objects[i].x = s.x + s.facing * 22; s.objects[i].y = s.y; s.objects[i].vx = nil
+        s.fadeIn = s.objects[i].id; s.fadeAt = s.time
+        s.activity = Activity(act: .climb, target: s.objects[i].id, destX: nil, remaining: 1.5, started: s.time)
+        s.activity.phase = "bat:3"
+    }
+
     /// Debug menu: behave as if the window it's on was just closed (it falls).
     public mutating func debugWindowClosed(env: Environment) {
         guard s.flight == nil, windowID(s.perch) != nil else { return }
         catFall(env)
-    }
-
-    /// Debug menu: the box turns up now (big, small or tipped), and the cat goes to investigate.
-    public mutating func debugBox(_ style: CatBox.Style, env: Environment) {
-        s.nextBoxAt = s.time; s.box = nil
-        updateBoxAndToys(0, env)
-        s.box?.style = style
-        finish(); start(.box, target: "box", env)
     }
 }

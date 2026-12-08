@@ -49,7 +49,7 @@ enum DogSprite {
     enum Cat: Int { case stand, walkA, walkB, sit, loaf, sleep, crouch, stretch, knead1, knead2, groom, belly, bellySwat, scratch1, scratch2,
                          puff, flick1, flick2, leap, pounce, runA, runB, climb, hang, fall, splat, swat, cup, snub, front, frontBlink, frontShut,
                          curl1, curl2, curl3, swish1, swish2, swish3, greet1, greet2, eatA, eatB, drinkA, drinkB, standBlink, alert, blink, purr, peek,
-                         carryCrinkleA, carryCrinkleB, carryYarnA, carryYarnB }
+                         carryCrinkleA, carryCrinkleB, carryYarnA, carryYarnB, walk1, walk2, walk3, walk4 }
     static var pixels: CGSize { isBird ? CGSize(width: 32, height: 32) : CGSize(width: 48, height: 36) }
     static let pointsPerPixel: CGFloat = 1.5   // 72×54 pt: 3 device pixels per art pixel on Retina, so edges stay crisp
     static var size: CGSize { CGSize(width: pixels.width * pointsPerPixel, height: pixels.height * pointsPerPixel) }

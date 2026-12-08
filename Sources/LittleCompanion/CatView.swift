@@ -3,8 +3,7 @@ import PetCore
 import QuartzCore
 
 /// A cat on the desktop: its frames, its tree (the cubby front drawn over it inside, the feather wand swinging),
-/// today's box in front of and behind it, its bowls and toys. Idle loops (a tail curl, a slow blink, the tail poking out
-/// of the box) play in short bouts: every change on screen costs the window server, so most of the time nothing moves.
+/// its bowls and toys. Idle loops (a tail curl, a slow blink) play in short bouts: every change on screen costs the window server, so most of the time nothing moves.
 extension World {
     var catTreeX: CGFloat { CGFloat(brain.objects.first { $0.kind == .catTree }?.x ?? Double(minX)) }
     var catName: String { DogSprite.dog.prefix(1).uppercased() + DogSprite.dog.dropFirst() }
@@ -20,7 +19,7 @@ extension World {
         case .front?: if t.truncatingRemainder(dividingBy: 8) < 2.0 { return 1.0 / 10 }  // ...or a slow blink
         default: break
         }
-        if p.boxMoment == .tail || brain.cat.map({ $0.s.time - ($0.s.wandAt ?? -1e9) < 1.6 }) == true { return 1.0 / 8 }
+        if brain.cat.map({ $0.s.time - ($0.s.wandAt ?? -1e9) < 1.6 }) == true { return 1.0 / 8 }
         return base
     }
 
@@ -28,7 +27,9 @@ extension World {
         let two = { (a: DogSprite.Cat, b: DogSprite.Cat, hz: Double) in Int(t * hz) % 2 == 0 ? a : b }
         switch p.cat ?? .stand {
         case .stand: return .stand
-        case .walk: return Int(p.x / 10) % 2 == 0 ? .walkA : .walkB
+        case .walk:   // four frames of the diagonal gait, one per 7 pt along, played forwards whichever way it faces
+            let k = Int(p.x / 7) & 3
+            return [DogSprite.Cat.walk1, .walk2, .walk3, .walk4][p.facing > 0 ? k : 3 - k]
         case .run: return Int(p.x / 16) % 2 == 0 ? .runA : .runB
         case .sit: return .sit
         case .loaf: return .loaf
@@ -75,16 +76,7 @@ extension World {
 
     func renderCat(_ p: Pose) {
         let t = CACurrentMediaTime()
-        let box = brain.cat?.s.box
-        var feetX = CGFloat(p.x), feetY = CGFloat(p.y ?? Double(floorY)), facing = p.facing
-        if let m = p.boxMoment, let box {   // in its box: sunk in so just the moment shows over the rim (offsets from tools/art/cat_home.py)
-            if m == .tipped { facing = 1 }
-            else if m != .tail && m != .squeezed, let lx = p.lookX { facing = lx >= box.x ? 1 : -1 }   // its eyes follow you
-            let (dx, up): (CGFloat, CGFloat) = switch m {
-            case .peek: (-4, 4); case .paws: (-4, 6); case .popUp: (-4, 15); case .squeezed: (1, 2); case .tipped: (-1, 3); case .tail: (0, 0)
-            }
-            feetX = CGFloat(box.x) + dx * CGFloat(facing) * pp; feetY = floorY - up * pp
-        }
+        let feetX = CGFloat(p.x), feetY = CGFloat(p.y ?? Double(floorY)), facing = p.facing
         let lift = p.jump.map { CGFloat(4 * $0 * (1 - $0) * p.jumpHeight) } ?? 0
         var jitter: CGFloat = 0
         if p.purr && t.truncatingRemainder(dividingBy: 2) < 0.5 { jitter = Int(t * 14) % 2 == 0 ? 0 : 0.5 }   // a silent prrr: a tiny shiver, in bursts
@@ -107,8 +99,7 @@ extension World {
         let snoozing = rawEmote == "z"
         if zzzLayer.isHidden == snoozing { zzzLayer.isHidden = !snoozing }
         if snoozing {
-            zzzLayer.position = p.boxMoment == .tail && box != nil ? CGPoint(x: CGFloat(box!.x) - 8 * pp, y: screenH - (floorY - 26 * pp))
-                                                                   : CGPoint(x: r.midX + CGFloat(facing) * 16, y: screenH - (r.minY + 22 * pp))
+            zzzLayer.position = CGPoint(x: r.midX + CGFloat(facing) * 16, y: screenH - (r.minY + 22 * pp))
         }
         let emote = snoozing ? "" : rawEmote
         if emote != emoteText { emoteText = emote; emoteLayer.string = emote }
@@ -146,7 +137,6 @@ extension World {
         let ids = Set(brain.objects.map(\.id))
         for (id, l) in objectLayers where !ids.contains(id) { l.removeFromSuperlayer(); objectLayers[id] = nil }
         let food = brain.foodLeft
-        let boxStyle = cs?.box?.style ?? .big
         for o in brain.objects {
             let art: String = switch o.kind {
             case .catTree: "catTree"
@@ -154,7 +144,6 @@ extension World {
             case .waterBowl: "catWater"
             case .yarn: ["yarn", "yarn1", "yarn2"][Int(o.x / (Double.pi * 15 / 3)) % 3]   // turns as it rolls (15 pt across)
             case .crinkle: (o.vx != nil && Int(t * 6) % 2 == 0) || (t + o.x / 50).truncatingRemainder(dividingBy: 5) < 0.2 ? "crinkle1" : "crinkle"   // a glint now and then
-            case .box: boxStyle == .small ? "boxSmallBack" : boxStyle == .tipped ? "boxTipped" : "boxBack"
             default: o.kind.rawValue
             }
             let l = objectLayers[o.id] ?? {
@@ -170,7 +159,7 @@ extension World {
             if let toss = brain.toss, toss.id == o.id { bottom = CGFloat(toss.y(brain.time - toss.at, floorY: Double(floorY))) }   // knocked off: falling, bouncing
             let pos = CGPoint(x: (CGFloat(o.x) - size.width / 2).rounded(), y: (screenH - bottom).rounded())
             if l.position != pos { l.position = pos }
-            let z: CGFloat = o.kind == .catTree ? -1 : o.kind == .box ? -0.5 : 0
+            let z: CGFloat = o.kind == .catTree ? -1 : 0
             if l.zPosition != z { l.zPosition = z }
             let fading = cs?.fadeIn == o.id ? Float(min(1, max(0, (brain.time - (cs?.fadeAt ?? 0)) / 0.6))) : 1   // a toy appearing up high
             if l.opacity != fading { l.opacity = fading }
@@ -183,17 +172,6 @@ extension World {
             let art = since < 1.6 ? (Int(since * 4) % 2 == 0 ? "wandA" : "wandC") : "wandB"
             show(catLayer("wand", anchor: CGPoint(x: 0.5, y: 1)), art: art, at: CGPoint(x: catTreeX + CGFloat(CatTree.wand.dx), y: screenH - floorY + CGFloat(CatTree.wand.top)), z: -0.9)
         }
-        // the box's front wall (in front of a cat inside it), the tail poking out, paws over the rim
-        if let box = cs?.box, let back = objectLayers["box"] {
-            let front = boxStyle == .small ? "boxSmallFront" : boxStyle == .tipped ? "boxTippedFront" : "boxFront"
-            show(catLayer("boxFront"), art: front, at: back.position, z: p.boxMoment != nil ? 1.5 : -0.4)
-            let bx = CGFloat(box.x)
-            if p.boxMoment == .tail {
-                let wiggling = t.truncatingRemainder(dividingBy: 3) < 1.2
-                show(catLayer("tail"), art: "tail\(catName)" + (wiggling && Int(t / 0.4) % 2 == 1 ? "B" : "A"), at: CGPoint(x: bx - 8 * pp, y: screenH - (floorY - 21 * pp)), z: 1.2)
-            } else { hide("tail") }
-            if p.boxMoment == .paws { show(catLayer("paws"), art: "paws\(catName)", at: CGPoint(x: bx - 4 * pp, y: screenH - (floorY - 20 * pp)), z: 1.6) } else { hide("paws") }
-        } else { hide("boxFront"); hide("tail"); hide("paws") }
         // a yarn ball's strand trailing behind it while it rolls
         if let yarn = brain.objects.first(where: { $0.kind == .yarn }), let v = yarn.vx, yarn.y == nil {
             let (_, ys) = ObjectSprite.image(id: "yarn", kind: "yarn"), (_, ts) = ObjectSprite.image(id: "yarnTrail", kind: "yarnTrail")
@@ -210,33 +188,57 @@ extension World {
     // MARK: - Debug menu
 
     func testCatOnWindow() { let e = environment(); brain.withCat { $0.debugCatOnWindow(env: e) }; render() }
-    /// LC_DEMO: the cat tour's steps, about 20 s apart — the post, the wand, kneading, the three boxes, asleep in one,
-    /// a butterfly, yarn, a toy carried up high, zoomies, a meal, grooming, two clicks, a snub, the cubby, a fall off a window.
+    /// LC_DEMO: the cat tour's steps, about 15 s apart — the post, the wand, kneading, a stroll, a butterfly, yarn, a toy carried up high, zoomies, a meal, grooming, two clicks, a snub, the cubby, a fall off a window.
     func catTour(_ step: Int) {
         switch step {
         case 0: test(.scratch)
         case 1: test(.play, "wand")
         case 2: test(.knead, "top")
-        case 3: testBox(.big)
-        case 4: testBox(.small)
-        case 5: testBox(.tipped)
-        case 6: test(.sleep, "box")
-        case 7: test(.hunt)
-        case 8: test(.play, "yarn")
-        case 9: test(.carry, "crinkle")
-        case 10: test(.zoomies)
-        case 11: test(.eat, "food")
-        case 12: test(.groom)
-        case 13, 14: if step == 13 { petContent() }; brain.poke(env: environment()); render()   // a slow blink or a belly roll, then a swat
-        case 15: test(.snub)
-        case 16: test(.sleep, "cubby")
-        case 17: testCatOnWindow()
-        case 18: testWindowClosed()
+        case 3: test(.wander)   // a stroll along the floor: the walk
+        case 4: test(.hunt)
+        case 5: test(.play, "yarn")
+        case 6: test(.carry, "crinkle")
+        case 7: test(.zoomies)
+        case 8: test(.eat, "food")
+        case 9: test(.groom)
+        case 10, 11: if step == 10 { petContent() }; brain.poke(env: environment()); render()   // a slow blink or a belly roll, then a swat
+        case 12: test(.snub)
+        case 13: test(.sleep, "cubby")
+        case 14: testCatOnWindow()
+        case 15: testWindowClosed()
         default: test(.climb)
+        }
+    }
+
+    /// LC_DEMO=windows: a small window low beside the tree (in leaping range of its top perch); up it goes, a toy turns up to
+    /// knock off, it carries the crinkle ball up, rides the window as it's dragged, and falls when it goes.
+    var testTarget: String { "w:\(testWindow?.windowNumber ?? 0)" }
+    func windowTour(_ step: Int) {
+        switch step {
+        case 0:
+            let w = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            w.title = "Cat test window"; w.isReleasedWhenClosed = false
+            let left = catTreeX + 70, top = floorY - 170, size = CGSize(width: 460, height: 170)   // its top 170 pt above the floor
+            w.setFrame(NSRect(x: screenFrame.minX + left, y: screenFrame.maxY - top - size.height, width: size.width, height: size.height), display: true)
+            w.orderFrontRegardless()   // shown without taking focus
+            testWindow = w
+            windowsAt = 0
+            Timer.scheduledTimer(withTimeInterval: 1, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.test(.climb, self?.testTarget) } }
+        case 1: let e = environment(); brain.withCat { $0.debugKnockOff(env: e) }; render()
+        case 2: test(.carry, "crinkle")
+        case 3:   // up again, then the window is dragged slowly to the right
+            test(.climb, testTarget)
+            for k in 1...30 {
+                Timer.scheduledTimer(withTimeInterval: 8 + Double(k) * 0.1, repeats: false) { [weak self] _ in MainActor.assumeIsolated {
+                    guard let w = self?.testWindow else { return }
+                    w.setFrameOrigin(NSPoint(x: w.frame.minX + 6, y: w.frame.minY))
+                } }
+            }
+        case 4: test(.climb, testTarget)
+        default: testWindow?.orderOut(nil)   // gone: down it falls
         }
     }
 
     /// Tour: a fed, rested cat that likes you, so a click gets a slow blink or a belly roll.
     func petContent() { brain.withCat { $0.s.bond = 0.9; $0.s.needs.hunger = 0; $0.s.needs.thirst = 0; $0.s.needs.tiredness = 0.1; $0.s.needs.boredom = 0 } }
-    func testBox(_ style: CatBox.Style) { let e = environment(); brain.withCat { $0.debugBox(style, env: e) }; render() }
 }

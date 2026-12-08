@@ -36,9 +36,10 @@ func otherWindows() -> [(id: Int, rect: CGRect)] {
     guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
     else { return [] }
     let me = ProcessInfo.processInfo.processIdentifier
+    let ownToo = ProcessInfo.processInfo.environment["LC_DEMO"] == "windows"   // the window tour's own test window counts
     return list.compactMap { d in
         guard d[kCGWindowLayer as String] as? Int == 0,
-              d[kCGWindowOwnerPID as String] as? Int32 != me,
+              ownToo || d[kCGWindowOwnerPID as String] as? Int32 != me,
               (d[kCGWindowAlpha as String] as? Double ?? 1) > 0,
               let id = d[kCGWindowNumber as String] as? Int,
               let b = d[kCGWindowBounds as String] as? NSDictionary,

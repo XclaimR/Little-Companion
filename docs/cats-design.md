@@ -12,9 +12,7 @@ only the near eye shows, side-on) and in Pixelwright project `prj_94fdece98201ce
 
 ## Home
 - **Cat tree** bottom-left (where the dog kennel sits): scratching post, cubby to hide in, top perch to nap on; it is the launch pad for climbing.
-- **Cardboard box** turns up every day or two for a few hours somewhere on the floor; the cat always investigates.
-  Six "super cute" box moments: peek (ears + eyes over the rim, eyes follow the cursor), squeezed loaf in a too-small box,
-  paws over the edge, pop-up when you move nearby, tail poke while asleep, box tip (peeks out sideways). Mock up first.
+- ~~Cardboard box~~ — removed after seeing it running (2026-12-08: "it's not nice"). Saves that mention one still load.
 
 ## Rhythm and food
 - Crepuscular: naps lots by day, lively at dusk/dawn, night-time zoomies.
@@ -38,7 +36,7 @@ only the near eye shows, side-on) and in Pixelwright project `prj_94fdece98201ce
 
 ## Cat-only actions
 Kneading, face grooming, loafing, scratching the post, tail moods (up = happy, puffed = startled, flicking = annoyed), the big stretch,
-night zoomies, sitting in the box, and **bug catching**: big leaps and pawing at a butterfly/fly; mostly misses, sometimes catches,
+night zoomies, and **bug catching**: big leaps and pawing at a butterfly/fly; mostly misses, sometimes catches,
 cups it, peeks, and it flutters off unharmed. Silent "prrr" purr (small vibrate) and "mrrp" bubbles.
 
 ## Toys
@@ -48,6 +46,6 @@ Yarn ball that leaves a short yarn trail as it rolls (uses the ball physics), fe
 No leaps, pounces or zoomies, no window climbing; still walks up the cat tree. Already on a window → climbs down calmly.
 
 ## Build order
-1. Mock-ups (cat tree, box moments, toys, new poses) → user approval.
+1. Mock-ups (cat tree, toys, new poses) → user approval.
 2. Sprite sheets. 3. Behaviour + tests. 4. User looks at it in the running app.
 5. Merge + release v0.4.0 with a "Meet the cats" README section and GIFs.

@@ -15,7 +15,6 @@ private func cat(_ name: String = "miso", seed: UInt64 = 3) -> CatBrain {
     var b = CatBrain(seed: seed)
     b.s.objects = catHome(minX: 40, maxX: 1400)
     b.adoptCat(name)
-    b.s.nextBoxAt = 1e12   // no box unless a test asks for one
     b.s.x = 600; b.s.perch = "floor"
     b.s.activity = Activity(act: .idle, target: nil, destX: nil, remaining: 600, started: 0)
     b.s.nextInterruptCheck = 1e9
@@ -68,12 +67,11 @@ func aCatsDayHoldsInvariants(seed: UInt64) {
 }
 
 @Test func whenItsWindowClosesItFallsAndLandsOnItsFeetOrSplats() {
-    var graceful = onWindow(low), clumsy = onWindow(low)
-    graceful.s.personality.clumsiness = 0.05
-    clumsy.s.personality.clumsiness = 0.99
+    // a splat is likely, not certain, for a clumsy cat: a few cats of each
     var looks: [CatLook] = [], splats = 0, smug = false
-    for b in [graceful, clumsy] {
-        var b = b
+    for (seed, clumsiness) in [(1, 0.05), (2, 0.05), (3, 0.99), (4, 0.99), (5, 0.99)] as [(UInt64, Double)] {
+        var b = cat("miso", seed: seed)
+        b.s.personality.clumsiness = clumsiness
         b.s.perchDX = 250; b.s.y = 400; b.s.x = 400
         b.s.perch = "w:9"
         let high = Win(id: 9, box: Box(x: 150, y: 400, w: 600, h: 300))
@@ -102,30 +100,6 @@ func aCatsDayHoldsInvariants(seed: UInt64) {
         b.update(dt: 0.1, env: env([w]))
         for _ in 0..<15 { w.box.x += 4; b.update(dt: 0.1, env: env([w])) }
         if holds { #expect(b.s.perch == "w:2" && b.pose.cat == .crouch) } else { #expect(b.s.perch != "w:2") }
-    }
-}
-
-@Test func theBoxMoments() {
-    for (style, moment) in [(CatBox.Style.big, BoxMoment.peek), (.small, .squeezed), (.tipped, .tipped)] {
-        var b = cat()
-        let e = env()
-        b.debugBox(style, env: e)
-        #expect(b.s.objects.contains { $0.kind == .box })
-        for _ in 0..<300 { b.update(dt: 0.1, env: e); if b.s.perch == "box" && b.s.flight == nil { break } }
-        #expect(b.s.perch == "box" && b.s.activity.act == .box)
-        b.update(dt: 0.1, env: e)
-        #expect(b.pose.boxMoment == moment || (style == .big && b.pose.boxMoment == .paws))
-        if style == .big {   // you move nearby: up it pops
-            let bx = b.s.box!.x
-            b.s.nextRoll = 0
-            b.update(dt: 0.1, env: env(cursor: (bx + 60, 780)))
-            b.update(dt: 0.1, env: env(cursor: (bx + 70, 785)))
-            #expect(b.pose.boxMoment == .popUp)
-            // asleep in it: only the tail pokes out
-            b.debugStart(.sleep, target: "box", env: e)
-            b.update(dt: 0.1, env: e)
-            #expect(b.pose.boxMoment == .tail && b.pose.cat == .sleep)
-        }
     }
 }
 
@@ -244,7 +218,6 @@ func aCatsDayHoldsInvariants(seed: UInt64) {
 
 @Test func aCatRoundTripsThroughJSON() throws {
     var b = cat("clover")
-    b.debugBox(.tipped, env: env())
     for _ in 0..<50 { b.update(dt: 0.2, env: env([low])) }
     let data = try JSONEncoder().encode(b.s)
     let back = try JSONDecoder().decode(CatState.self, from: data)

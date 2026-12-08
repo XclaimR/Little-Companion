@@ -14,7 +14,8 @@ import QuartzCore
     var glowLayer: CALayer?, houseEnteredAt: CFTimeInterval?             // the birdhouse window's evening lamp
     var glintLayer: CALayer?, lanternLayer: CALayer?, preyLayer: CALayer?   // an owl's: its eyes glinting in the knothole, its lantern, its prey
     var windows: [Win] = [], windowsAt: CFTimeInterval = 0              // other apps' windows, polled for a bird or a cat
-    var catLayers: [String: CALayer] = [:]   // a cat's: its cubby front, wand, box, dust, tail poke and paws
+    var catLayers: [String: CALayer] = [:]   // a cat's: its cubby front, wand, yarn trail and dust
+    var testWindow: NSWindow?                // LC_DEMO=windows: a window for the cat to get up on
     let zzzLayer = CALayer()   // z's that puff up now and then while asleep, animated by Core Animation
     var bedRims: [String: CALayer] = [:]
     var screenFrame: NSRect, floorY: CGFloat, minX: CGFloat, maxX: CGFloat
@@ -144,8 +145,12 @@ import QuartzCore
             for (at, act, target) in [(24.0, Act.swing, nil), (40, .bell, nil), (50, .splash, "birdbath"), (60, .eat, "seeds"), (72, .carry, "rattan"), (100, .sleep, "house")] as [(TimeInterval, Act, String?)] {
                 Timer.scheduledTimer(withTimeInterval: at, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.test(act, target) } }
             }
-        } else if ProcessInfo.processInfo.environment["LC_DEMO"] != nil && DogSprite.isCat {   // a cat's tour: its tree, the box moments, toys, a butterfly, you
-            for (i, at) in [2, 12, 26, 40, 62, 80, 98, 114, 146, 166, 196, 208, 220, 230, 238, 246, 258, 270, 280, 290].enumerated() {
+        } else if ProcessInfo.processInfo.environment["LC_DEMO"] == "windows" && DogSprite.isCat {   // a cat and a window: up, knocking things off, riding, falling
+            for (i, at) in [3, 20, 40, 75, 95, 110].enumerated() {
+                Timer.scheduledTimer(withTimeInterval: TimeInterval(at), repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.windowTour(i) } }
+            }
+        } else if ProcessInfo.processInfo.environment["LC_DEMO"] != nil && DogSprite.isCat {   // a cat's tour: its tree, a stroll, toys, a butterfly, you
+            for (i, at) in [2, 12, 26, 40, 54, 86, 106, 136, 148, 160, 168, 176, 184, 198, 210, 220, 230].enumerated() {
                 Timer.scheduledTimer(withTimeInterval: TimeInterval(at), repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.catTour(i) } }
             }
         } else if ProcessInfo.processInfo.environment["LC_DEMO"] != nil {   // scripted tour for testing

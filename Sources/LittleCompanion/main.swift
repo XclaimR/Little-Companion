@@ -51,8 +51,7 @@ app.run()
                                  ("Test (bird): swing", #selector(testSwing)), ("Test (bird): ring the bell", #selector(testBell)),
                                  ("Test (bird): splash", #selector(testSplash)), ("Test (bird): sleep in the birdhouse", #selector(testHouseSleep)),
                                  ("Test (owl): hunt (eats)", #selector(testHunt)), ("Test (owl): play with the toy mouse", #selector(testToyMouse)), ("Test (owl): hoot", #selector(testHoot)), ("Test (owl): bat the pinecone", #selector(testPinecone)),
-                                 ("Test (cat): onto a window", #selector(testCatWindow)), ("Test (cat): a big box", #selector(testBoxBig)),
-                                 ("Test (cat): a small box", #selector(testBoxSmall)), ("Test (cat): a tipped box", #selector(testBoxTipped)),
+                                 ("Test (cat): onto a window", #selector(testCatWindow)),
                                  ("Test (cat): knead", #selector(testKnead)), ("Test (cat): scratch the post", #selector(testScratch)),
                                  ("Test (cat): the feather wand", #selector(testWand)), ("Test (cat): carry a toy up high", #selector(testCarryUp)),
                                  ("Test (cat): a butterfly", #selector(testButterfly)), ("Test (cat): go up high", #selector(testClimb)),
@@ -140,9 +139,6 @@ app.run()
     @objc func testTumble() { world?.testFall(tumble: true) }
     @objc func testBusy() { world?.forceBusy.toggle() }
     @objc func testCatWindow() { world?.testCatOnWindow() }
-    @objc func testBoxBig() { world?.testBox(.big) }
-    @objc func testBoxSmall() { world?.testBox(.small) }
-    @objc func testBoxTipped() { world?.testBox(.tipped) }
     @objc func testKnead() { world?.test(.knead, "top") }
     @objc func testScratch() { world?.test(.scratch) }
     @objc func testWand() { world?.test(.play, "wand") }

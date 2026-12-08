@@ -243,7 +243,7 @@ public func simulateBird(seed: UInt64, hours: Double = 24, dt: Double = 0.2, spe
 }
 
 /// One cat's day: its tree at the left, a short window standing on the floor beside it (a stepping stone), a wider one
-/// a little higher behind it, a tall editor out of reach, the box turning up, a few clicks and a cursor that wanders.
+/// a little higher behind it, a tall editor out of reach, a few clicks and a cursor that wanders.
 /// Checks what "leave it alone for hours and nothing goes wrong" needs, and that it only leaps as far as a cat can.
 public func simulateCat(seed: UInt64, name: String = "miso", hours: Double = 24, dt: Double = 0.2, reduceMotion: Bool = false) -> SimReport {
     let width = 1440.0, topY = 25.0, floorY = 830.0
@@ -257,7 +257,7 @@ public func simulateCat(seed: UInt64, name: String = "miso", hours: Double = 24,
     var idle = 0.0, cursor: (Double, Double)? = nil, nextCursorChange = 0.0
     var lastStarted = -1.0, lastActivity = brain.s.activity, nextTimeline = 0.0
     var busySince: Double? = nil, lastPerch: String? = nil
-    var goneFor = 0.0, stuckSince = 0.0, stuckStarted = -1.0, boxSeenAt: Double? = nil, boxVisited = false
+    var goneFor = 0.0, stuckSince = 0.0, stuckStarted = -1.0
     var t = 0.0
     while t < hours * 3600 {
         let hour = (startHour + t / 3600).truncatingRemainder(dividingBy: 24)
@@ -310,8 +310,6 @@ public func simulateCat(seed: UInt64, name: String = "miso", hours: Double = 24,
         }
         lastPerch = s.perch
         if s.rideSince != nil && s.rideLast == s.time { r.rides += 1 }
-        if s.box != nil && boxSeenAt == nil { boxSeenAt = t }
-        if s.perch == "box" { boxVisited = true }
         let tucked = s.perch == "cubby"
         busySince = busy && !tucked ? (busySince ?? t) : nil
         if let since = busySince, t - since > 120, ![.eat, .drink].contains(s.activity.act) {
@@ -331,7 +329,7 @@ public func simulateCat(seed: UInt64, name: String = "miso", hours: Double = 24,
             } else { goneFor += dt; if goneFor > 1 { r.failures.append("on a window that's gone at t=\(Int(t))s"); goneFor = 0 } }
         }
         let asleep = s.activity.act == .sleep || s.activity.act == .kennel
-        if s.activity.started != stuckStarted || asleep || s.flight != nil || s.activity.act == .box { stuckStarted = s.activity.started; stuckSince = t }
+        if s.activity.started != stuckStarted || asleep || s.flight != nil { stuckStarted = s.activity.started; stuckSince = t }
         if t - stuckSince > 20 * 60 { r.failures.append("stuck awake doing \(s.activity.act) for 20 min at t=\(Int(t))s [phase \(s.activity.phase ?? "-") perch \(s.perch ?? "nil") dest \(s.activity.destX.map { Int($0) } ?? -1) left \(Int(s.activity.remaining)) route \(s.route ?? []) hang \(s.hangUntil != nil) x \(Int(s.x)) y \(Int(s.y ?? -1))]"); stuckSince = t }
         t += dt
     }
@@ -341,7 +339,6 @@ public func simulateCat(seed: UInt64, name: String = "miso", hours: Double = 24,
         for a in Act.allCases where a != .sleep && r.share(a) > 0.3 { r.failures.append(String(format: "%@ took %.0f%% of the day", a.rawValue, r.share(a) * 100)) }
         let awake = Set(r.actTime.filter { $0.key != .sleep && $0.value > 60 }.keys)
         if awake.count < 8 { r.failures.append("only \(awake.count) different activities in a day") }
-        if let seen = boxSeenAt, !boxVisited, seen < hours * 3600 - 3 * 3600 { r.failures.append("never went into its box") }
     }
     return r
 }

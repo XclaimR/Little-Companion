@@ -114,6 +114,8 @@ def build(pose):
         r.head(31, 27, eyes='shut', ears=-1)
     elif pose in NEW_BUILDERS:
         NEW_BUILDERS[pose](r)
+    elif pose in WALK:
+        cat_walk(r, WALK.index(pose))
     elif pose in VARIANTS:                                                     # an existing pose with other eyes
         base, eyes = VARIANTS[pose]
         r = build(base); hx, hy, _ = r.face; r.face = (hx, hy, eyes)
@@ -422,8 +424,39 @@ def regions(r, cat):
 
 POSES = ['stand', 'walkA', 'walkB', 'sit', 'loaf', 'sleep', 'crouch', 'stretch']
 
+# A cat's walk: four frames of the diagonal gait, legs bending at the joints (a hind leg's knee forward, its hock back),
+# paws lifted softly as they swing through, the head nearly level and the tail swaying. Per frame, leg joints
+# (hip/shoulder → knee/elbow → hock/wrist → paw) for near hind, near fore, far hind, far fore.
+WALK = ['walk1', 'walk2', 'walk3', 'walk4']
+WALK_LEGS = [
+    # near hind back, near fore reaching forward; far hind forward, far fore lifting behind
+    ([(15, 23), (16, 27), (12, 29.5), (11, 33)], [(28, 23), (29.5, 27), (32, 33)], [(13, 22), (16, 26.5), (14, 29), (16, 33)], [(30, 22), (29, 26.5), (27, 29.5), (26, 32)]),
+    # passing: near hind swinging through, near fore under it; far hind back, far fore swinging forward
+    ([(15, 23), (17.5, 26.5), (15, 29), (16, 31.5)], [(28, 23), (28.5, 27), (29, 33)], [(13, 22), (14, 26.5), (10.5, 29), (10, 33)], [(30, 22), (31.5, 26), (33, 29), (33.5, 31)]),
+    # near hind forward, near fore lifting behind; far hind back, far fore planted forward
+    ([(15, 23), (18, 27), (16, 29.5), (18, 33)], [(28, 23), (27.5, 27), (25.5, 30), (24.5, 32)], [(13, 22), (13.5, 26.5), (10, 29), (9.5, 33)], [(30, 22), (31, 27), (33, 33)]),
+    # passing: near hind back, near fore swinging forward; far hind swinging through, far fore under it
+    ([(15, 23), (15.5, 27), (12, 29.5), (12.5, 33)], [(28, 23), (29.5, 26.5), (31.5, 29.5), (32.5, 31.5)], [(13, 22), (15.5, 26), (13, 28.5), (14, 31.5)], [(30, 22), (30.5, 27), (31, 33)]),
+]
+WALK_TAIL = [[(12, 20), (8, 15), (7, 9), (9, 5), (11, 5)], [(12, 20), (8, 15), (7.5, 9), (9.5, 5), (12, 5.5)],
+             [(12, 20), (8, 15), (7, 9), (8.5, 5), (10.5, 4.5)], [(12, 20), (8, 15), (7.5, 9), (9.5, 5), (12, 5)]]
+
+def cat_walk(r, i):
+    nh, nf, fh, ff = WALK_LEGS[i]
+    def hind(pts, part, w):   # a thick thigh, a thin shin
+        r.line(pts[:2], w, part); r.leg(pts[1:], w * 0.58, part)
+    def fore(pts, part, w):
+        r.leg(pts, w, part)
+    hind(fh, 'far', 1.7); fore(ff, 'far', 1.0)
+    r.line(WALK_TAIL[i], 1.25, 'tail')
+    r.ell(21.5, 20.5, 10.5, 4.4, 'body')
+    r.ell(14, 21.5, 4.6, 4.6, 'body')
+    hind(nh, 'leg', 2.0); fore(nf, 'leg', 1.15)
+    r.ell(30, 19.5, 3.6, 4.2, 'chest')
+    r.head(36, 14.5 if i in (0, 2) else 14)   # a slight head bob as the weight passes over
+
 CARRY = ['carryCrinkleA', 'carryCrinkleB', 'carryYarnA', 'carryYarnB']   # walking with a toy in the mouth
-SHEET = POSES + NEW_POSES + CARRY
+SHEET = POSES + NEW_POSES + CARRY + WALK   # new frames go on the end: the app's frame numbers stay put
 
 def carry(cat, pose):
     """A walk frame with the toy held under the chin (the yarn trails a short strand)."""
