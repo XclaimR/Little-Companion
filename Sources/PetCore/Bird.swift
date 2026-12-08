@@ -144,7 +144,7 @@ public struct BirdBrain: PetBrain {
         var rng = SplitMix(seed: seed)
         let p = Personality.random(&rng)
         var innate: [Kind: Double] = [:]
-        for k in species == .owl ? Kind.allCases : Kind.birdKinds { innate[k] = Double.random(in: -0.5...0.8, using: &rng) }
+        for k in species == .owl ? Kind.catKinds : Kind.birdKinds { innate[k] = Double.random(in: -0.5...0.8, using: &rng) }
         s = BirdState(personality: p, innate: innate, activity: Activity(act: .idle, target: nil, destX: nil, remaining: 3, started: 0), rng: rng)
         s.species = species; s.perch = "floor"
     }

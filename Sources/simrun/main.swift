@@ -1,5 +1,5 @@
 // Headless behaviour runner: fast-forwards dogs through simulated days and prints what they did.
-// Usage: swift run -c release simrun [dogs=4] [hours=24] [firstSeed=1] [birds=1] [owls=1] [cats=1]
+// Usage: swift run -c release simrun [dogs=4] [hours=24] [firstSeed=1] [birds=1] [owls=1] [cats=1] [lizards=1]
 import Foundation
 import PetCore
 
@@ -66,6 +66,24 @@ for (i, seed) in (firstSeed..<(firstSeed + UInt64(cats))).enumerated() {
         let pct = secs / (hours * 36)
         print(String(format: "  %-11@ %5.1f%%  %@", a.rawValue, pct, String(repeating: "█", count: Int(pct / 2))))
     }
+    print("hourly: " + r.timeline.joined(separator: " | "))
+    if r.failures.isEmpty { print("invariants: OK\n") } else {
+        failed = true
+        print("INVARIANT FAILURES (\(r.failures.count)):"); for f in r.failures.prefix(10) { print("  ✗ " + f) }; print("")
+    }
+}
+let lizards = Int(args.dropFirst(6).first ?? 1)
+for (i, seed) in (firstSeed..<(firstSeed + UInt64(lizards))).enumerated() {
+    let name = ["zest", "rumble", "gremlin", "disco", "duchess"][Int((seed - 1) % 5)]; _ = i
+    let clock = Date()
+    let r = simulateLizard(seed: seed, name: name, hours: hours, reduceMotion: ProcessInfo.processInfo.environment["LC_CALM"] != nil)
+    print(String(format: "=== lizard %@ seed %llu — %.0fh simulated in %.2fs, %d decisions", name, seed, hours, Date().timeIntervalSince(clock), r.decisions))
+    print("up the wall \(r.flights) · onto the glass \(r.windowVisits) · drops \(r.falls)")
+    for (a, secs) in r.actTime.sorted(by: { $0.value > $1.value }) {
+        let pct = secs / (hours * 36)
+        print(String(format: "  %-11@ %5.1f%%  %@", a.rawValue, pct, String(repeating: "█", count: Int(pct / 2))))
+    }
+    print("sleeping spots: " + r.interactions.filter { $0.key.hasPrefix("sleep") }.map { "\($0.key) ×\($0.value)" }.sorted().joined(separator: ", "))
     print("hourly: " + r.timeline.joined(separator: " | "))
     if r.failures.isEmpty { print("invariants: OK\n") } else {
         failed = true

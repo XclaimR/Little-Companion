@@ -342,3 +342,95 @@ public func simulateCat(seed: UInt64, name: String = "miso", hours: Double = 24,
     }
     return r
 }
+
+/// One lizard's day: its rock, hides and branch at the left; an editor in front and a browser behind it, a typing spell,
+/// the editor dragged once an hour, a few clicks and a cursor that wanders.
+/// Checks "leave it alone and nothing goes wrong", the glass rules, and that wall and glass only meet through the grass.
+public func simulateLizard(seed: UInt64, name: String = "zest", hours: Double = 24, dt: Double = 0.2, reduceMotion: Bool = false) -> SimReport {
+    let width = 1440.0, topY = 25.0, floorY = 830.0
+    var brain = LizardBrain(seed: seed)
+    brain.s.objects = lizardHome(minX: 40, maxX: width - 40)
+    brain.adoptLizard(name)
+    brain.s.x = 600
+    var world = SplitMix(seed: seed ^ 0x112A)
+    var r = SimReport(seed: seed, hours: hours, personality: brain.s.personality)
+    let startHour = 8.0
+    var idle = 0.0, cursor: (Double, Double)? = nil, nextCursorChange = 0.0
+    var lastStarted = -1.0, lastActivity = brain.s.activity, nextTimeline = 0.0
+    var badGlass = 0.0, lastSurface = "grass", stuckSince = 0.0, stuckStarted = -1.0
+    var sleepDay = 0.0, sleepNight = 0.0
+    let trace = ProcessInfo.processInfo.environment["LIZ_TRACE"].flatMap(Double.init)   // debugging: print the half minute around this time
+    var t = 0.0
+    while t < hours * 3600 {
+        let hour = (startHour + t / 3600).truncatingRemainder(dividingBy: 24)
+        let atDesk = (hour >= 9 && hour < 12.5) || (hour >= 13.5 && hour < 18.5)
+        idle = atDesk ? (Double.random(in: 0...1, using: &world) < 0.02 ? 0 : idle + dt).truncatingRemainder(dividingBy: 90) : idle + dt
+        if t >= nextCursorChange {
+            nextCursorChange = t + Double.random(in: 2...30, using: &world)
+            cursor = atDesk ? (Double.random(in: 40...(width - 40), using: &world), Double.random(in: 60...820, using: &world)) : nil
+        }
+        let m = (hour - floor(hour)) * 60
+        let drag = m >= 30 && m < 30.05 ? (m - 30) / 0.05 * 300 : m >= 30.05 ? 300 : 0
+        let wins = [Win(id: 1, box: Box(x: 500 + drag, y: 120, w: 700, h: 600)), Win(id: 2, box: Box(x: 300, y: 60, w: 900, h: 720))]
+        let typing = atDesk && m >= 10 && m < 20
+        var env = Environment(minX: 40, maxX: width - 40, hour: hour, userIdle: typing ? 0 : idle, cursorX: cursor?.0, systemBusy: false, reduceMotion: reduceMotion)
+        env.cursorY = cursor?.1; env.floorY = floorY; env.topY = topY; env.windows = wins; env.busyHands = typing
+        if atDesk && Double.random(in: 0...1, using: &world) < dt / 1800 { brain.poke(env: env) }
+
+        brain.update(dt: dt, env: env)
+        let s = brain.s
+        if let trace, abs(trace - t) < 30 {
+            print(String(format: "t=%.1f %@ %@ x=%.0f y=%.0f surf=%@ turn=%@ route=%@", t, s.activity.act.rawValue, s.activity.phase ?? "-", s.x, s.y ?? -1, s.surface ?? "grass", s.turn ?? "-", "\(s.route?.map { "\($0.surface)(\(Int($0.x)),\(Int($0.y)))" } ?? [])"))
+        }
+        r.actTime[s.activity.act, default: 0] += dt
+        if s.activity.act == .sleep || (s.activity.act == .kennel && s.surface == "hide") { if hour >= 8 && hour < 18 { sleepDay += dt } else if hour >= 21 || hour < 5 { sleepNight += dt } }
+        if s.activity.started != lastStarted {
+            lastStarted = s.activity.started; r.decisions += 1
+            r.interactions["\(lastActivity.act.rawValue)\(lastActivity.target.map { ":" + $0 } ?? "")", default: 0] += 1
+            if trace == -1 { print(String(format: "%5.2f %@ → %@:%@ %.0fs", hour, lastActivity.act.rawValue, s.activity.act.rawValue, s.activity.target ?? "-", s.activity.remaining)) }
+            lastActivity = s.activity
+        }
+        if t >= nextTimeline {
+            nextTimeline += 3600
+            let h = Int(hour), mm = Int((hour - Double(h)) * 60)
+            r.timeline.append(String(format: "%02d:%02d %@ %@", h, mm, s.activity.act.rawValue, s.surface ?? "grass"))
+        }
+        let surface = s.surface ?? "grass"
+        if surface != lastSurface {
+            if Set([lastSurface, surface]) == ["wall", "glass"] || (surface == "glass" && lastSurface == "branch") { r.failures.append("\(lastSurface) → \(surface) without the grass at t=\(Int(t))s") }
+            if surface == "glass" { r.windowVisits += 1; if typing { r.failures.append("onto the glass while you type at t=\(Int(t))s") } }
+            if surface == "wall" || surface == "branch" { r.flights += 1 }
+            lastSurface = surface
+        }
+        if s.turn == "drop" && s.time - (s.turnAt ?? 0) < dt * 1.5 { r.falls += 1; if reduceMotion { r.failures.append("dropped off the glass under Reduce Motion at t=\(Int(t))s") } }
+        if s.activity.running == true && s.route != nil && reduceMotion { r.failures.append("dashed under Reduce Motion at t=\(Int(t))s") }
+        if surface == "glass" && s.turnAt == nil, let y = s.y {
+            let c = LizardBrain.cover(s.x, y, env)
+            let leaving = s.route?.last?.surface == "grass"   // on its way down (under Reduce Motion a slow climb)
+            if (c.share > LizardBrain.glassShare + 0.01 || c.front || typing) && !leaving { badGlass += dt } else { badGlass = 0 }
+            if badGlass > 4 { r.failures.append(String(format: "on the glass breaking its rules (%.0f%% over windows, front %@, typing %@) at t=%ds", c.share * 100, c.front ? "yes" : "no", typing ? "yes" : "no", Int(t))); badGlass = 0 }
+        } else { badGlass = 0 }
+        let n = s.needs
+        for (nm, v) in [("hunger", n.hunger), ("thirst", n.thirst), ("tiredness", n.tiredness), ("boredom", n.boredom), ("cold", s.cold ?? 0)] where !(0...1).contains(v) || v.isNaN {
+            r.failures.append("\(nm) out of range: \(v) at t=\(Int(t))s")
+        }
+        let y = s.y ?? floorY
+        if !(-20...width).contains(s.x) || !(topY...floorY).contains(y) || s.x.isNaN || y.isNaN { r.failures.append("lizard off-screen (\(Int(s.x)), \(Int(y))) at t=\(Int(t))s"); break }
+        let asleep = s.activity.act == .sleep || s.activity.act == .kennel || s.activity.act == .bask
+        if s.activity.started != stuckStarted || asleep { stuckStarted = s.activity.started; stuckSince = t }
+        if t - stuckSince > 20 * 60 { r.failures.append("stuck awake doing \(s.activity.act) for 20 min at t=\(Int(t))s [phase \(s.activity.phase ?? "-") on \(surface) left \(Int(s.activity.remaining)) route \(s.route ?? []) x \(Int(s.x)) y \(Int(y))]"); stuckSince = t }
+        t += dt
+    }
+    if hours >= 24 {
+        let sleep = r.share(.sleep) + r.share(.kennel)
+        if sleep < 0.3 || sleep > 0.85 { r.failures.append(String(format: "slept %.0f%% of the day (expected 30–85%%)", sleep * 100)) }
+        let isDay = name == "zest" || name == "disco"
+        if isDay ? sleepNight < sleepDay : sleepDay < sleepNight { r.failures.append(String(format: "a %@ lizard slept %.0f min by day and %.0f min at night", isDay ? "day" : "night", sleepDay / 60, sleepNight / 60)) }
+        for a in Act.allCases where a != .sleep && r.share(a) > 0.3 { r.failures.append(String(format: "%@ took %.0f%% of the day", a.rawValue, r.share(a) * 100)) }
+        if (r.actTime[.bask] ?? 0) < 60 { r.failures.append("never basked") }
+        if (r.actTime[.hunt] ?? 0) + (r.actTime[.eat] ?? 0) < 30 { r.failures.append("never hunted or ate") }
+        let awake = Set(r.actTime.filter { $0.key != .sleep && $0.value > 60 }.keys)
+        if awake.count < 6 { r.failures.append("only \(awake.count) different activities in a day") }
+    }
+    return r
+}

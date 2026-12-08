@@ -47,7 +47,7 @@ public struct Toss: Codable, Sendable, Equatable {
 
 /// Something small that's alive on the floor: a beetle scuttling about or a moth fluttering low. A hungry owl hunts it.
 public struct Prey: Codable, Sendable, Equatable {
-    public enum Kind: String, Codable, Sendable { case beetle, moth, butterfly }
+    public enum Kind: String, Codable, Sendable { case beetle, moth, butterfly, cricket }
     public var kind: Kind
     public var x: Double, vx: Double
     public var h = 0.0               // a moth's height above the floor

@@ -2,7 +2,7 @@ import Foundation
 
 /// What kind of pet. One engine: a species is its acts, its home and how it moves (dogs walk the floor;
 /// birds hop and fly between perches at different heights; owls are birds that live by night).
-public enum Species: String, Codable, Sendable { case dog, bird, owl, cat }
+public enum Species: String, Codable, Sendable { case dog, bird, owl, cat, lizard }
 
 /// Deterministic, persistable RNG (SplitMix64). Same seed → same dog, same day.
 public struct SplitMix: RandomNumberGenerator, Codable, Sendable, Equatable {
@@ -38,6 +38,9 @@ public enum Kind: String, Codable, CaseIterable, Sendable, CodingKeyRepresentabl
     case oak, mouse, pinecone, feather, log   // an owl's: its hollow oak, its toy mouse, a pinecone to bat, a log perch (feather: retired, kept so older saves load)
     case rattan                               // a parrot's woven ball: carried in its beak and dropped to watch it bounce
     case catTree, box, yarn, crinkle          // a cat's: its tree (cubby, scratching post, top perch, feather wand), its toys (box: retired, kept so saves load)
+    case rock, cork, bromeliad, edgeBranch    // a lizard's: its wild rock (crevice under it), cork-bark tube, bromeliad, the branch from the screen edge (and a half log)
+    /// Every kind before the lizards', in the order a cat's or an owl's tastes are rolled (so their seeds roll the same pet).
+    public static let catKinds: [Kind] = Array(allCases.prefix { $0 != .rock })
     /// A dog's kinds, in the order its innate tastes are rolled (bird kinds come after, so a dog's seed rolls the same dog).
     public static let dogKinds: [Kind] = [.bed, .rug, .foodBowl, .waterBowl, .ball, .plush, .rope, .kennel, .floor]
     /// A bird's kinds in the order they're rolled (later kinds come after, so a bird's seed rolls the same bird).
@@ -64,6 +67,7 @@ public enum Act: String, Codable, CaseIterable, Sendable, CodingKeyRepresentable
     case fly, hop, peck, splash, swing, bell   // a bird's: off to another perch, hopping along it, pecking the floor, bathing, its swing and bell
     case hunt, hoot                            // an owl's: stalking and pouncing on its mouse; hooting at dusk and dawn (a cat hunts butterflies)
     case knead, scratch, box, climb, stalk, snub   // a cat's: kneading, the scratching post, going up high, stalking your cursor, "where were you" (box: retired, kept so saves load)
+    case bask, bob                             // a lizard's: warming up on its rock or branch; head bobs, push-ups, a throat fan
 
     /// Running pace (Activity.running), points/s.
     static let runSpeed = 130.0
@@ -75,7 +79,7 @@ public enum Act: String, Codable, CaseIterable, Sendable, CodingKeyRepresentable
         switch self {
         case .zoomies: 1800; case .greet: 600; case .follow: 90; case .kennel: 1800; case .eat: 1200; case .drink: 600; case .stretch: 120
         case .splash: 1800; case .swing: 1200; case .bell: 1200; case .hunt: 1200; case .hoot: 900
-        case .knead: 600; case .scratch: 900; case .climb: 600; case .stalk: 900; default: 0
+        case .knead: 600; case .scratch: 900; case .climb: 600; case .stalk: 900; case .bob: 300; default: 0
         }
     }
 
@@ -89,6 +93,7 @@ public enum Act: String, Codable, CaseIterable, Sendable, CodingKeyRepresentable
         case .fly: 4...20; case .hop: 3...8; case .peck: 8...25; case .splash: 5...10; case .swing: 15...45; case .bell: 3...7
         case .hunt: 10...10; case .hoot: 5...9
         case .knead: 8...20; case .scratch: 4...9; case .box: 1...1; case .climb: 40...180; case .stalk: 6...20; case .snub: 50...70
+        case .bask: 180...720; case .bob: 2.5...4
         }
     }
 }
@@ -205,6 +210,7 @@ public struct Environment: Sendable {
     public var cursorY: Double?         // a bird's cursor is anywhere on its screen (cursorX too)
     public var windows: [Win] = []      // other apps' ordinary windows on its screen, front to back
     public var windowClosed = false     // the window it's perched on has gone because it was closed (not minimised or another Space)
+    public var busyHands = false        // you're typing, or an app is full screen: a lizard keeps off the glass
     public init(minX: Double, maxX: Double, hour: Double, userIdle: Double, cursorX: Double?, systemBusy: Bool = false,
                 reduceMotion: Bool = false, kennelDoorOutside: Double = 88, kennelInside: ClosedRange<Double> = -16...0, mouthReach: Double = 28) {
         self.minX = minX; self.maxX = maxX; self.hour = hour; self.userIdle = userIdle; self.cursorX = cursorX; self.systemBusy = systemBusy
@@ -219,6 +225,15 @@ public enum CatLook: String, Sendable {
     case stand, walk, run, sit, loaf, sleep, crouch, stretch, knead, groom, belly, bellySwat, scratch, puff, flick
     case leap, pounce, climb, hang, fall, twist, splat, swat, cup, snub, front, frontBlink, curl, swish, greet
     case eat, drink, alert, peek, carry
+}
+
+/// A lizard's look this moment: side-on (grass, rock, branch), its back (on the wall) or its belly (on the glass).
+public enum LizardLook: String, Sendable {
+    case stand, walk, stalk, bask, sleep, peek, lick, tongue, bob, fan, land, rearBack, rearBelly
+    case back, backWalk, backTongue, backTurn
+    case belly, bellyWalk, bellyTongue, bellySlip, bellyLunge, bellyTurn
+    case hidden   // inside a hide
+    public var view: String { switch self { case .back, .backWalk, .backTongue: "back"; case .belly, .bellyWalk, .bellyTongue, .bellySlip, .bellyLunge: "belly"; default: "side" } }
 }
 
 
@@ -265,6 +280,18 @@ public struct Pose: Sendable, Equatable {
     public var purr = false                 // a tiny shiver
     public var landed: Double? = nil        // seconds since it landed from a fall (dust puff, then grooming)
     public var lookY: Double? = nil         // where the cursor is (a peeking cat's eyes follow it)
+    // A lizard's (y: its feet side-on, the middle of its body on the wall or glass)
+    public var liz: LizardLook? = nil
+    public var heading = 0.0                // on the wall or glass: radians from head-up, clockwise
+    public var glass = false                // on the glass: in front of the windows
+    public var tail = "full"                // "full", "stub" (regrowing, off-colour) or "none" (just dropped)
+    public var shed: String? = nil          // "dull" or "peel"
+    public var hide: String? = nil          // which hide it's in (hidden, or its head out with .peek)
+    public var lamp = false                 // the basking dome is on
+    public var bubble = false               // Rumble's silent "to-KAY!"
+    public var droppedX: Double? = nil      // its dropped tail on the grass...
+    public var droppedSince = 0.0           // ...and how long ago it dropped
+    public var walkPhase = 0.0              // how far it has crawled (points), for the walk frames
 }
 
 /// Keeps a home tidy: a kennel exists, nothing overlaps the kennel, and everything sits inside the floor's range.

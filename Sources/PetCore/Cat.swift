@@ -105,7 +105,7 @@ public struct CatBrain: PetBrain {
         var rng = SplitMix(seed: seed)
         let p = Personality.random(&rng)
         var innate: [Kind: Double] = [:]
-        for k in Kind.allCases { innate[k] = Double.random(in: -0.5...0.8, using: &rng) }
+        for k in Kind.catKinds { innate[k] = Double.random(in: -0.5...0.8, using: &rng) }
         s = CatState(personality: p, innate: innate, activity: Activity(act: .idle, target: nil, destX: nil, remaining: 3, started: 0), rng: rng)
         s.species = .cat; s.perch = "floor"
     }

@@ -1,0 +1,206 @@
+import Foundation
+import Testing
+@testable import PetCore
+
+private func env(_ wins: [Win] = [], hour: Double = 11, cursor: (Double, Double)? = nil, idle: Double = 0, calm: Bool = false, busy: Bool = false) -> Environment {
+    var e = Environment(minX: 40, maxX: 1400, hour: hour, userIdle: idle, cursorX: cursor?.0, reduceMotion: calm)
+    e.floorY = 830; e.topY = 25; e.windows = wins; e.cursorY = cursor?.1; e.busyHands = busy
+    return e
+}
+/// Your editor (in front) and a browser behind it.
+private let editor = Win(id: 1, box: Box(x: 500, y: 120, w: 700, h: 600))
+private let browser = Win(id: 2, box: Box(x: 300, y: 60, w: 900, h: 720))
+
+private func lizard(_ name: String = "zest", seed: UInt64 = 3) -> LizardBrain {
+    var b = LizardBrain(seed: seed)
+    b.s.objects = lizardHome(minX: 40, maxX: 1400)
+    b.adoptLizard(name)
+    b.s.x = 1300
+    b.s.activity = Activity(act: .idle, target: nil, destX: nil, remaining: 600, started: 0)
+    b.s.nextInterruptCheck = 1e9
+    b.s.needs = Needs(hunger: 0.1, thirst: 0.1, tiredness: 0.1, boredom: 0.1)
+    return b
+}
+
+/// Runs it until `until` holds (or `secs` pass).
+private func run(_ b: inout LizardBrain, _ e: Environment, secs: Double, dt: Double = 0.1, until: (LizardBrain) -> Bool = { _ in false }) {
+    var t = 0.0
+    while t < secs { b.update(dt: dt, env: e); t += dt; if until(b) { return } }
+}
+
+@Test(arguments: [1, 2, 3, 4, 5] as [UInt64])
+func aLizardsDayHoldsInvariants(seed: UInt64) {
+    let name = ["zest", "rumble", "gremlin", "disco", "duchess"][Int(seed - 1)]
+    let r = simulateLizard(seed: seed, name: name, hours: 24)
+    #expect(r.failures.isEmpty, "\(name): \(r.failures.prefix(5))")   // includes the glass rules, day/night sleep, wall↔glass only via the grass
+    #expect(r.windowVisits > 0 && r.flights > 0)
+}
+
+@Test func underReduceMotionItNeverDropsOrDashes() {
+    let r = simulateLizard(seed: 6, name: "disco", hours: 24, reduceMotion: true)
+    #expect(r.failures.isEmpty, "\(r.failures.prefix(5))")
+    #expect(r.falls == 0)
+}
+
+@Test func wallAndGlassMeetOnlyThroughTheGrass() {
+    var b = lizard()
+    b.s.surface = "wall"; b.s.x = 300; b.s.y = 500; b.s.heading = 0
+    let legs = b.path(to: Leg("glass", 250, 600), env())
+    #expect(legs.map(\.surface) == ["wall", "grass", "grass", "glass", "glass"])   // down the wall, along the grass, up the glass
+    var up = lizard()
+    let branch = up.path(to: Leg("branch", 60, 830 - LizardHome.branchH), env())
+    #expect(branch.map(\.surface) == ["grass", "wall", "wall", "branch"])         // the branch by way of the wallpaper
+}
+
+@Test func onTheGlassItKeepsOffWindowsAndNeverCoversTheFrontOne() {
+    let e = env([editor, browser])
+    #expect(LizardBrain.glassOK(1300, 500, e))      // clear of both
+    #expect(!LizardBrain.glassOK(600, 500, e))      // over the editor, your front window
+    #expect(!LizardBrain.glassOK(1201, 500, e))     // its body just over the editor's edge: the front one, never
+    #expect(LizardBrain.glassOK(289, 500, e))       // a sliver over the browser behind (≤ 15%)
+    #expect(!LizardBrain.glassOK(310, 500, e))      // more than that
+    #expect(!LizardBrain.glassOK(1300, 500, env([editor], busy: true)))   // and never while you type
+    var b = lizard()
+    for _ in 0..<30 { if let (x, y) = b.glassSpot(e) { #expect(LizardBrain.glassColumnOK(x, y, e)) } }
+}
+
+@Test func itGetsOffTheGlassWhenAWindowComesOrYouGetBusy() {
+    var b = lizard()
+    b.s.surface = "glass"; b.s.x = 1300; b.s.y = 500; b.s.heading = 0
+    let moved = Win(id: 1, box: Box(x: 1100, y: 120, w: 700, h: 600))   // you dragged your editor under it
+    run(&b, env([moved]), secs: 10, until: { $0.s.surface == nil })
+    #expect(b.s.surface == nil)                       // off the glass (a step aside wasn't enough: it dropped)
+    var c = lizard()
+    c.s.surface = "glass"; c.s.x = 1300; c.s.y = 500; c.s.heading = 0
+    run(&c, env(busy: true), secs: 10, until: { $0.s.surface == nil })
+    #expect(c.s.surface == nil)
+}
+
+@Test func underReduceMotionItClimbsDownTheGlassInsteadOfDropping() {
+    var b = lizard()
+    b.s.surface = "glass"; b.s.x = 1300; b.s.y = 500; b.s.heading = 0
+    var dropped = false
+    run(&b, env(calm: true, busy: true), secs: 60, until: { dropped = dropped || $0.s.turn == "drop"; return $0.s.surface == nil })
+    #expect(b.s.surface == nil && !dropped)
+}
+
+@Test func noFixedBedAFavouriteSleepingSpotForms() {
+    var b = lizard("rumble")
+    for k in [Kind.rock, .cork, .log, .bromeliad, .edgeBranch] { b.s.innate[k] = -0.3 }
+    b.s.innate[.cork] = 0.8
+    for i in 0..<60 {   // two months of daytime naps, wherever it fancied
+        let spot = b.sleepSpots[i % 5]
+        b.s.activity = Activity(act: .sleep, target: spot, destX: nil, remaining: 0, started: b.s.time)
+        b.finish()
+    }
+    let cork = b.pref(b.s.objects.first { $0.id == "cork" }!)
+    for id in ["rock", "log", "bromeliad", "branch"] { #expect(cork > b.pref(b.s.objects.first { $0.id == id }!)) }
+    var picks: [String: Int] = [:], naps = 0
+    for _ in 0..<400 {   // sleepy at noon: where does it choose to sleep?
+        b.s.needs.tiredness = 0.9; b.s.route = nil; b.s.surface = nil; b.s.x = 600; b.s.memory = []; b.s.lastDone = [:]
+        b.s.activity = Activity(act: .idle, target: nil, destX: nil, remaining: 1, started: b.s.time)
+        b.decide(env(hour: 12))
+        if b.s.activity.act == .sleep { naps += 1; picks[b.s.activity.target!, default: 0] += 1 }
+    }
+    #expect(picks["cork", default: 0] > naps / 2)     // its favourite, mostly...
+    #expect(picks.count > 1)                          // ...but now and then somewhere else
+}
+
+@Test func aNightLizardSleepsByDayAndPeeksOutAtDusk() {
+    #expect(LizardBrain.sleepiness(day: false, hour: 12) > 0.9 && LizardBrain.sleepiness(day: false, hour: 23) < 0.2)
+    #expect(LizardBrain.sleepiness(day: true, hour: 12) < 0.4 && LizardBrain.sleepiness(day: true, hour: 23) > 0.9)
+    var b = lizard("gremlin")
+    b.s.surface = "hide"; b.s.hide = "cork"; b.s.x = b.hideX("cork")
+    b.s.activity = Activity(act: .sleep, target: "cork", destX: nil, remaining: 0.05, started: 0)
+    run(&b, env(hour: 18), secs: 0.2)
+    #expect(b.s.activity.phase == "peek" && b.pose.liz == .peek && b.pose.hide == "cork")
+}
+
+@Test func clickedAsleepOneEyeOpensThenAGeckoLicksItsEye() {
+    var b = lizard("duchess")
+    b.s.surface = "branch"; b.s.y = 830 - LizardHome.branchH; b.s.x = 60
+    b.s.activity = Activity(act: .sleep, target: "branch", destX: nil, remaining: 3000, started: 0)
+    b.poke(env: env())
+    #expect(b.pose.liz == .peek)
+    run(&b, env(), secs: 1.2)
+    #expect(b.pose.liz == .lick)
+    run(&b, env(), secs: 1)
+    #expect(b.pose.liz == .sleep && b.s.activity.act == .sleep)
+}
+
+@Test func tameItLicksAtYouWaryItFreezesThenScuttles() {
+    var tame = lizard("disco")
+    tame.s.bond = 0.8
+    tame.poke(env: env(cursor: (1320, 800)))
+    #expect(tame.pose.liz == .fan)                    // Disco flashes his throat fan
+    var wary = lizard("rumble")
+    wary.poke(env: env(cursor: (1320, 800)))
+    #expect(wary.pose.liz == .stalk)                  // frozen
+    run(&wary, env(cursor: (1320, 800)), secs: 1.3)
+    #expect(wary.s.route != nil && wary.s.x < 1300)   // ...then off, away from you
+}
+
+@Test func itTakesALotToDropItsTailAndItRegrows() {
+    var b = lizard("zest")
+    b.s.frights = [0, 0.5, 1]; b.s.clicks = []
+    var dropped = b.checkTailDrop(env())
+    #expect(!dropped)                                 // swipes alone: no
+    b.s.clicks = [b.s.time]
+    dropped = b.checkTailDrop(env())
+    #expect(dropped)                                  // swipes and a click while it's nervous
+    #expect(b.pose.tail == "none" && b.s.activity.act == .kennel && b.s.activity.phase == "sulk")
+    #expect(b.pose.droppedX != nil)                   // wiggling on the grass
+    b.s.frights = [b.s.time, b.s.time, b.s.time]; b.s.clicks = [b.s.time]; b.s.tailLostAt = nil
+    dropped = b.checkTailDrop(env())
+    #expect(!dropped)                                 // not again for weeks
+    b.s.tailLostAt = b.s.time
+    b.s.time += 13 * 3600
+    #expect(b.pose.tail == "stub")
+    b.update(dt: 4 * 86400, env: env(hour: 3))
+    #expect(b.pose.tail == "full")
+    var d = lizard("duchess")
+    d.s.tailLostAt = 0; d.s.time = 5 * 86400
+    #expect(d.pose.tail == "stub")                    // Duchess takes about three weeks
+    var tame = lizard("zest", seed: 11)
+    tame.s.bond = 0.9; tame.s.bondFloor = 0.5
+    var drops = 0
+    for _ in 0..<200 { tame.s.frights = [tame.s.time, tame.s.time, tame.s.time]; tame.s.clicks = [tame.s.time]; if tame.checkTailDrop(env()) { drops += 1; tame.s.lastTailDrop = -1e9; tame.s.tailLostAt = nil } }
+    #expect(drops < 20)                               // a tame lizard almost never does
+}
+
+@Test func aColdDayLizardIsSluggishUntilItHasBasked() {
+    var b = lizard("zest")
+    b.s.cold = 0.9
+    #expect(b.sluggish < 1)
+    let c = b.candidates(env(hour: 8)).first { $0.act == .bask && $0.target == "rock" }!
+    #expect(c.score > 3)
+    b.debugStart(.bask, target: "rock", env: env(hour: 8))
+    run(&b, env(hour: 8), secs: 600, until: { $0.s.route == nil && $0.s.activity.act == .bask })
+    #expect(b.s.surface == "rock" && b.pose.lamp && b.pose.liz == .bask)
+    run(&b, env(hour: 8), secs: 200)
+    #expect((b.s.cold ?? 1) < 0.2 && b.sluggish == 1)
+}
+
+@Test func fastSwipesMakeItFreezeAndAStillCursorGetsALook() {
+    var b = lizard("gremlin")
+    b.s.bond = 0.7
+    var e = env(cursor: (1330, 790))
+    b.update(dt: 0.05, env: e)
+    e.cursorX = 1200; b.update(dt: 0.05, env: e)       // 130 pt in 50 ms
+    #expect(b.s.time < (b.s.freezeUntil ?? 0) || b.s.activity.running == true)
+    var c = lizard("gremlin")
+    c.s.bond = 0.7; c.s.attentionCooldown = 0
+    run(&c, env(cursor: (1340, 800)), secs: 1.5)
+    #expect(c.s.attention == .head)                   // a slow look; it never follows
+    #expect(c.s.route == nil && abs(c.s.x - 1300) < 1)
+}
+
+@Test func itHuntsACricketOnTheGrass() {
+    var b = lizard("zest")
+    b.debugStart(.hunt, target: nil, env: env())
+    b.s.prey = Prey(kind: .cricket, x: 1100, vx: 0, nextTurn: 1e9); b.s.preyGlass = nil
+    b.s.route = b.path(to: b.preyApproach(b.s.prey!, env()), env())
+    var sawStalk = false, sawTongue = false
+    run(&b, env(), secs: 60, until: { sawStalk = sawStalk || $0.pose.liz == .stalk; sawTongue = sawTongue || $0.pose.liz == .tongue; return $0.s.activity.act != .hunt })
+    #expect(sawStalk && sawTongue)
+}
