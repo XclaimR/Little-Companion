@@ -218,7 +218,7 @@ public enum Anim: String, Sendable { case stand, walk, run, zoom, sit, sleep, ea
 public enum CatLook: String, Sendable {
     case stand, walk, run, sit, loaf, sleep, crouch, stretch, knead, groom, belly, bellySwat, scratch, puff, flick
     case leap, pounce, climb, hang, fall, twist, splat, swat, cup, snub, front, frontBlink, curl, swish, greet
-    case eat, drink, alert, purr, peek, carry
+    case eat, drink, alert, peek, carry
 }
 /// Which of the box moments it's having.
 public enum BoxMoment: String, Sendable { case peek, squeezed, paws, popUp, tail, tipped }

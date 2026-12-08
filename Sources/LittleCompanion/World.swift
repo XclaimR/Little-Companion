@@ -144,6 +144,10 @@ import QuartzCore
             for (at, act, target) in [(24.0, Act.swing, nil), (40, .bell, nil), (50, .splash, "birdbath"), (60, .eat, "seeds"), (72, .carry, "rattan"), (100, .sleep, "house")] as [(TimeInterval, Act, String?)] {
                 Timer.scheduledTimer(withTimeInterval: at, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.test(act, target) } }
             }
+        } else if ProcessInfo.processInfo.environment["LC_DEMO"] != nil && DogSprite.isCat {   // a cat's tour: its tree, the box moments, toys, a butterfly, you
+            for (i, at) in [2, 12, 26, 40, 62, 80, 98, 114, 146, 166, 196, 208, 220, 230, 238, 246, 258, 270, 280, 290].enumerated() {
+                Timer.scheduledTimer(withTimeInterval: TimeInterval(at), repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.catTour(i) } }
+            }
         } else if ProcessInfo.processInfo.environment["LC_DEMO"] != nil {   // scripted tour for testing
             if let food = brain.objects.first(where: { $0.kind == .foodBowl }) { brain.x = food.x + 70 }   // start the tour by the bowls
             let steps: [(TimeInterval, Act, String?)] = [(1, .eat, "food"), (16, .drink, "water"), (26, .sniff, "rope"), (33, .stretch, nil),

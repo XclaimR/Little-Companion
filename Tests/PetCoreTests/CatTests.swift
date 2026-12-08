@@ -256,3 +256,28 @@ func aCatsDayHoldsInvariants(seed: UInt64) {
     #expect(total("inky") { Double($0.windowVisits) + ($0.actTime[.zoomies] ?? 0) / 10 } > total("clover") { Double($0.windowVisits) + ($0.actTime[.zoomies] ?? 0) / 10 })
     #expect(total("miso") { Double($0.interactions["eat:food"] ?? 0) } > total("clover") { Double($0.interactions["eat:food"] ?? 0) })
 }
+
+/// On its way down to its bowl, its window is dragged up out of jumping range: it gives up, it doesn't eat up there.
+@Test func whenItsWayDownGoesItNeverEatsOnTheWindow() {
+    var b = onWindow(low)
+    var w = low
+    b.debugStart(.eat, target: "food", env: env([w]))
+    #expect(b.s.route == ["floor"])
+    var ateUpThere = false
+    for i in 0..<300 {
+        if i == 2 { w.box.y = 300 }   // dragged up: now 530 pt above the floor
+        b.update(dt: 0.1, env: env([w]))
+        if b.s.activity.act == .eat && b.s.activity.destX == nil && b.s.perch == "w:2" { ateUpThere = true }
+    }
+    #expect(!ateUpThere)
+}
+
+/// Interrupted while carrying a toy on a window top: the toy falls from there (no jump to the floor).
+@Test func aToyItWasCarryingFallsWhenItsInterrupted() {
+    var b = onWindow(low, "inky")
+    b.s.activity = Activity(act: .carry, target: "crinkle", destX: nil, remaining: 5, started: 0)
+    b.s.activity.phase = "up"; b.s.carrying = "crinkle"
+    b.update(dt: 0.1, env: env([low]))
+    b.poke(env: env([low]))
+    #expect(b.s.carrying == nil && b.s.toss?.id == "crinkle" && (b.s.toss?.y0 ?? 830) < 830)
+}

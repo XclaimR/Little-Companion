@@ -84,7 +84,6 @@ public enum CatTree {
     public static let cubby = (dx: -19.5, h: 10.5)                       // inside the cubby (it shows through the round hole)
     public static let post = 54.0                                         // where it stands, facing left, to scratch the post
     public static let wand = (dx: -9.0, top: 121.5, len: 45.0)          // the feather wand, hanging from under the perch
-    public static let halfWidth = 48.0
 }
 
 /// A cat's home: its tree at the left end of the floor (where a dog's kennel sits), small dishes beside it, two toys.
@@ -127,7 +126,12 @@ public struct CatBrain: PetBrain {
     mutating func finish() {
         let a = s.activity
         s.lastDone[a.act] = s.time
-        if a.act == .carry || a.act == .play { s.carrying = nil }
+        if a.act == .carry || a.act == .play, let c = s.carrying {
+            s.carrying = nil
+            if s.perch != "floor", s.toss == nil, let y = s.y {   // not on the floor: it drops, rather than appearing down there
+                s.toss = Toss(id: c, x0: s.x + s.facing * 22, y0: y - 20, vx: 0, at: s.time, bounce: 0.45)
+            }
+        }
         remember(a, learn(a))
     }
     /// How far up it leaps in one go, how far down it jumps, and the widest gap it clears (points).
@@ -254,7 +258,13 @@ public struct CatBrain: PetBrain {
         let here = s.perch ?? "floor"
         guard let r = catRange(here, env) else { s.route = nil; s.goalX = nil; return false }
         if let next = s.route?.first {
-            guard let rn = catRange(next, env), canLeap(here, next, env) || sideClimbable(here, next, env) else { s.route = nil; s.goalX = nil; return false }   // the way changed
+            guard let rn = catRange(next, env), canLeap(here, next, env) || sideClimbable(here, next, env) else {   // the way changed (a window moved)
+                let goal = s.route?.last, gx = s.goalX
+                s.route = nil; s.goalX = nil
+                if let goal, let path = catRoute(to: goal, env), !path.isEmpty { s.route = path; s.goalX = gx; return catStep(&a, env) }
+                a.remaining = 0   // no way there any more: it gives up, rather than doing it where it stands
+                return true
+            }
             let last = s.route!.count == 1
             if !canLeap(here, next, env), let id = windowID(next), let w = env.windows.first(where: { $0.id == id }) {   // up the side edge
                 let left = w.box.x - 16 >= env.minX, edge = left ? w.box.x - 16 : w.box.maxX + 16
@@ -304,7 +314,6 @@ public struct CatBrain: PetBrain {
     mutating func catFall(_ env: Environment, startled: Bool = true) {
         let y0 = s.y ?? env.floorY, drop = max(0, env.floorY - y0)
         s.perch = nil; s.perchDX = nil; s.route = nil; s.goalX = nil; s.rideSince = nil; s.rideLast = nil; s.coveredSince = nil; s.hangUntil = nil
-        if s.carrying != nil { s.carrying = nil }
         if startled { s.tail = "puff"; s.tailUntil = s.time + 2 }
         finish()
         s.activity = Activity(act: .react, target: nil, destX: nil, remaining: 60, started: s.time)
@@ -772,7 +781,6 @@ public struct CatBrain: PetBrain {
             if s.toss != nil { s.activity.remaining = 0.3; return }
             finish(); catGetDown(env); return
         }
-        if s.carrying != nil { s.carrying = nil }
         finish(); decide(env)
     }
 

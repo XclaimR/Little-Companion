@@ -117,4 +117,17 @@ private let env = Environment(minX: 40, maxX: 1360, hour: 11, userIdle: 0, curso
 
     Store.save(state, dog: "pip")
     #expect(Store.load("pip")?.state == state)
+
+    // Every species saves and loads through Pet as its own state (a wrong mapping would move a good save aside).
+    var e = Environment(minX: 40, maxX: 1400, hour: 11, userIdle: 0, cursorX: nil)
+    e.floorY = 830; e.topY = 25
+    for (id, species) in [("rex", Species.dog), ("kiwi", .bird), ("pip2", .owl), ("miso", .cat)] {
+        var pet = Pet(seed: 7, species: species)
+        for _ in 0..<50 { pet.update(dt: 0.2, env: e) }
+        pet.save(id)
+        let back = try #require(Pet.load(id, species: species))
+        #expect(back.pet.dog?.s == pet.dog?.s && back.pet.bird?.s == pet.bird?.s && back.pet.cat?.s == pet.cat?.s)
+        #expect((back.pet.dog != nil) == (species == .dog) && (back.pet.bird != nil) == (species == .bird || species == .owl) && (back.pet.cat != nil) == (species == .cat))
+    }
+    #expect(try fm.contentsOfDirectory(atPath: dir.path).filter { $0.contains("unreadable") }.count == 1)   // only the broken bean was moved aside
 }

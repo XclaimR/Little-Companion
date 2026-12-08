@@ -13,8 +13,11 @@ extension World {
         if p.jump != nil || brain.flight != nil || brain.toss != nil || p.landed != nil { return 1.0 / 30 }   // leaps, falls, a toy knocked off
         if brain.prey != nil || p.purr || p.act == .stalk || brain.objects.contains(where: { $0.vx != nil }) { return 1.0 / 20 }
         if p.wobble || brain.perch?.hasPrefix("w:") == true { return 1.0 / 15 }   // on a window that may be dragged
+        let t = CACurrentMediaTime()
         switch p.cat {
-        case .knead?, .scratch?, .flick?, .greet?, .eat?, .drink?, .groom?, .curl?, .swish?, .front?, .frontBlink?, .swat?, .bellySwat?: return 1.0 / 10
+        case .knead?, .scratch?, .flick?, .greet?, .eat?, .drink?, .groom?, .swish?, .frontBlink?, .swat?, .bellySwat?: return 1.0 / 10
+        case .curl?: if t.truncatingRemainder(dividingBy: 9) < 2.9 { return 1.0 / 10 }   // only while a tail curl plays (see catFrame)
+        case .front?: if t.truncatingRemainder(dividingBy: 8) < 2.0 { return 1.0 / 10 }  // ...or a slow blink
         default: break
         }
         if p.boxMoment == .tail || brain.cat.map({ $0.s.time - ($0.s.wandAt ?? -1e9) < 1.6 }) == true { return 1.0 / 8 }
@@ -49,8 +52,8 @@ extension World {
         case .swat: return .swat
         case .cup: return .cup
         case .snub: return .snub
-        case .front: return t.truncatingRemainder(dividingBy: 8) < 1.2 ? slowBlink(t) : .front   // now and then a slow blink at you
-        case .frontBlink: return slowBlink(t)
+        case .front: return slowBlink(t.truncatingRemainder(dividingBy: 8))   // now and then a slow blink at you
+        case .frontBlink: return slowBlink(t.truncatingRemainder(dividingBy: 2.4))
         case .curl:   // the tail tip lifts and settles, in a bout every few seconds
             return t.truncatingRemainder(dividingBy: 9) < 2.7 ? [DogSprite.Cat.curl1, .curl2, .curl3, .curl2][Int(t / 0.45) % 4] : .curl1
         case .swish: return [DogSprite.Cat.swish1, .swish2, .swish3, .swish2][Int(t / 0.35) % 4]
@@ -58,7 +61,6 @@ extension World {
         case .eat: return two(.eatA, .eatB, 2.4 * p.pace)
         case .drink: return two(.drinkA, .drinkB, 4 * p.pace)
         case .alert: return .alert
-        case .purr: return .purr
         case .peek: return .peek
         case .carry:
             let crinkle = brain.objects.first { $0.id == p.carrying }?.kind == .crinkle
@@ -66,10 +68,9 @@ extension World {
         }
     }
 
-    /// Open, half, shut, half, open: about a second and a half.
-    func slowBlink(_ t: Double) -> DogSprite.Cat {
-        let k = t.truncatingRemainder(dividingBy: 1.2)
-        return k < 0.3 ? .frontBlink : k < 0.8 ? .frontShut : .frontBlink
+    /// `k` seconds into a slow blink: open, half, shut a moment, half, open (open again from 1.8 s on).
+    func slowBlink(_ k: Double) -> DogSprite.Cat {
+        k < 0.6 ? .front : k < 0.9 ? .frontBlink : k < 1.5 ? .frontShut : k < 1.8 ? .frontBlink : .front
     }
 
     func renderCat(_ p: Pose) {
@@ -209,5 +210,33 @@ extension World {
     // MARK: - Debug menu
 
     func testCatOnWindow() { let e = environment(); brain.withCat { $0.debugCatOnWindow(env: e) }; render() }
+    /// LC_DEMO: the cat tour's steps, about 20 s apart — the post, the wand, kneading, the three boxes, asleep in one,
+    /// a butterfly, yarn, a toy carried up high, zoomies, a meal, grooming, two clicks, a snub, the cubby, a fall off a window.
+    func catTour(_ step: Int) {
+        switch step {
+        case 0: test(.scratch)
+        case 1: test(.play, "wand")
+        case 2: test(.knead, "top")
+        case 3: testBox(.big)
+        case 4: testBox(.small)
+        case 5: testBox(.tipped)
+        case 6: test(.sleep, "box")
+        case 7: test(.hunt)
+        case 8: test(.play, "yarn")
+        case 9: test(.carry, "crinkle")
+        case 10: test(.zoomies)
+        case 11: test(.eat, "food")
+        case 12: test(.groom)
+        case 13, 14: if step == 13 { petContent() }; brain.poke(env: environment()); render()   // a slow blink or a belly roll, then a swat
+        case 15: test(.snub)
+        case 16: test(.sleep, "cubby")
+        case 17: testCatOnWindow()
+        case 18: testWindowClosed()
+        default: test(.climb)
+        }
+    }
+
+    /// Tour: a fed, rested cat that likes you, so a click gets a slow blink or a belly roll.
+    func petContent() { brain.withCat { $0.s.bond = 0.9; $0.s.needs.hunger = 0; $0.s.needs.thirst = 0; $0.s.needs.tiredness = 0.1; $0.s.needs.boredom = 0 } }
     func testBox(_ style: CatBox.Style) { let e = environment(); brain.withCat { $0.debugBox(style, env: e) }; render() }
 }

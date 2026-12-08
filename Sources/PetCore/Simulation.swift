@@ -256,7 +256,7 @@ public func simulateCat(seed: UInt64, name: String = "miso", hours: Double = 24,
     let startHour = 8.0
     var idle = 0.0, cursor: (Double, Double)? = nil, nextCursorChange = 0.0
     var lastStarted = -1.0, lastActivity = brain.s.activity, nextTimeline = 0.0
-    var busySince: Double? = nil, wasFlying = false, lastPerch: String? = nil
+    var busySince: Double? = nil, lastPerch: String? = nil
     var goneFor = 0.0, stuckSince = 0.0, stuckStarted = -1.0, boxSeenAt: Double? = nil, boxVisited = false
     var t = 0.0
     while t < hours * 3600 {
@@ -304,7 +304,6 @@ public func simulateCat(seed: UInt64, name: String = "miso", hours: Double = 24,
                 if reduceMotion { r.failures.append("leapt under Reduce Motion at t=\(Int(t))s") }
             }
         }
-        wasFlying = s.flight != nil
         if s.perch != lastPerch, let p = s.perch, p.hasPrefix("w:") {
             r.windowVisits += 1
             if reduceMotion { r.failures.append("onto a window under Reduce Motion at t=\(Int(t))s") }

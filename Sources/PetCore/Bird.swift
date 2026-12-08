@@ -189,10 +189,7 @@ public struct BirdBrain: PetBrain {
     /// How far it can hop along a perch (nil: a single spot, like the swing).
     func perchRange(_ perch: String, _ env: Environment) -> ClosedRange<Double>? {
         if perch == "floor" { return env.minX...max(env.minX, treeX - 40) }
-        if let id = windowID(perch), let w = env.windows.first(where: { $0.id == id }) {
-            let lo = max(w.box.x + 96, env.minX), hi = min(w.box.maxX - 24, env.maxX)
-            return lo <= hi ? lo...hi : nil
-        }
+        if windowID(perch) != nil { return windowRange(perch, env) }
         if perch == "log", let l = object(.log) { return l.x - 12...l.x + 12 }
         return branch(perch).map { treeX + ledges[$0].from ... treeX + ledges[$0].to }
     }
