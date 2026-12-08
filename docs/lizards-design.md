@@ -52,3 +52,7 @@ Chameleons (with colour change) come later as their own family, like the owls. L
 3. Behaviour + tests.
 4. The user looks at it in the running app.
 5. Merge, then one release v0.4.0 covering cats + lizards (README sections and GIFs).
+
+## Changes after the art review (2026-12-08)
+- **Home objects**: a big wild rock (a flat slab on two stones) with a crevice under it, a branch growing in mid-air from the side of the screen to lounge on (reached by climbing the wallpaper), the basking dome clipped under that branch and warming the rock below, a cork-bark tube hide beside the half log, and a bromeliad growing from the grass instead of the potted plant (they climb it and drink from its cup).
+- **Where they sleep by day**: no fixed bed. Each lizard picks its spot (rock crevice, cork tube, half log, bromeliad leaves, the high branch) through the learned-preferences engine, the same way the dogs learn favourites: each develops its own favourite over time, with an occasional change. This replaces "sleep in the hide by day".
