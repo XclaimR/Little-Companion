@@ -1,76 +1,57 @@
 import Foundation
 
-/// What kind of pet. One engine: a species is its acts, its home and how it moves (dogs walk the floor;
-/// birds hop and fly between perches at different heights; owls are birds that live by night).
-public enum Species: String, Codable, Sendable { case dog, bird, owl, cat }
-
-/// A rectangle in screen points, top-left origin (PetCore stays free of CoreGraphics).
-public struct Box: Codable, Sendable, Equatable {
-    public var x, y, w, h: Double
-    public init(x: Double, y: Double, w: Double, h: Double) { self.x = x; self.y = y; self.w = w; self.h = h }
-    public var maxX: Double { x + w }
-    public var maxY: Double { y + h }
-    public func contains(_ px: Double, _ py: Double) -> Bool { px >= x && px <= maxX && py >= y && py <= maxY }
+/// Everything about a bird (or owl) that persists between launches: the same file layout earlier builds wrote.
+public struct BirdState: PetState {
+    public var version = DogState.currentVersion
+    public var personality: Personality
+    public var innate: [Kind: Double]          // true hidden taste, -1...1
+    public var learned: [String: Double] = [:] // object id (or "floor") → developed preference, -1...1
+    public var needs = Needs()
+    public var objects: [PetObject] = []
+    public var x: Double = 200
+    public var facing: Double = 1
+    public var activity: Activity
+    public var carrying: String?
+    public var lastDone: [Act: Double] = [:]
+    public var memory: [Memory] = []
+    public var time: Double = 0                 // simulated seconds since adoption
+    public var rng: SplitMix
+    public var emote: String?
+    public var emoteUntil: Double = 0
+    public var twitchUntil: Double = 0
+    public var greetBoostUntil: Double = 0
+    public var lastIdle: Double = 0
+    public var nextInterruptCheck: Double = 0
+    public var jumpAt: Double?            // a jump in progress started at this time
+    public var jumpLen: Double?
+    public var jumpHeight: Double?
+    public var attention: Attention?      // how it is reacting to the cursor
+    public var attentionUntil: Double?
+    public var attentionCooldown: Double?
+    public var lastCursorX: Double?
+    public var busyRetreat: Bool?       // went into the kennel because the Mac was busy
+    public var nextRoll: Double?        // when the ball it's playing with next rolls away
+    public var kickAt: Double?          // paw raised: it bats the ball at this time
+    public var nextDream: Double?       // when the next dream (twitching) starts while asleep
+    public var species: Species?        // nil: a dog (every save before birds)
+    public var y: Double?               // feet, in screen points from the top (perched: follows its perch)
+    public var perch: String?           // "floor", "b0"…"b3" (branches), "swing", "bell", "house", "w:<window id>"
+    public var perchDX: Double?         // on a window: how far along its top edge from the left
+    public var flight: Flight?          // in the air
+    public var rideSince: Double?, rideLast: Double?   // riding a window being dragged: since, and last moved
+    public var coveredSince: Double?    // its window's top edge has been covered by another window since
+    public var wobbleUntil: Double?     // balancing (a wobbly landing, or riding a moving window)
+    public var crestUntil: Double?      // crest up (excited or startled) until then
+    public var lastNearYou: Double?     // last moved to a window near your recent activity
+    public var huntAt: Double?          // an owl: when it settled to stare (the hunt runs on from there)
+    public var rollTo: Double?          // an owl's pinecone is rolling to here
+    public var toss: Toss?              // a toy flung (an owl's mouse) or dropped (a parrot's ball) from a perch: it's falling
+    public var prey: Prey?              // the beetle or moth a hungry owl is after
+    public var boutUntil: Double?       // preening comes in bouts, with pauses to look round between them
+    public var zoomVX: Double?, zoomVY: Double?   // on a joy flight: its velocity (it steers, turning at a limited rate)
+    public var wasClear: Bool?          // the desktop was fairly clear last tick (to notice you arriving on it)
+    var airborne: Bool { flight != nil }
 }
-
-/// Another app's ordinary window, as the bird sees it.
-public struct Win: Sendable, Equatable {
-    public var id: Int
-    public var box: Box
-    public init(id: Int, box: Box) { self.id = id; self.box = box }
-}
-
-/// A toy flung or dropped from a perch: it flies on at `vx`, falls under gravity and (with `bounce`, the share of its speed
-/// it keeps) bounces a few times before it settles on the floor.
-public struct Toss: Codable, Sendable, Equatable {
-    public var id: String
-    public var x0, y0, vx, at: Double
-    public var bounce: Double? = nil
-    public static let g = 900.0   // points/s²
-    public func fallTime(floorY: Double) -> Double { sqrt(2 * max(0, floorY - y0) / Toss.g) }
-    /// Its bottom, in screen points from the top, `t` seconds after it left the perch.
-    public func y(_ t: Double, floorY: Double) -> Double {
-        let t0 = fallTime(floorY: floorY)
-        if t < t0 { return y0 + 0.5 * Toss.g * t * t }
-        var v = Toss.g * t0 * (bounce ?? 0), tt = t - t0
-        while v > 40 {
-            let up = 2 * v / Toss.g
-            if tt < up { return floorY - (v * tt - 0.5 * Toss.g * tt * tt) }
-            tt -= up; v *= bounce ?? 0
-        }
-        return floorY
-    }
-    /// How long until it lies still.
-    public func duration(floorY: Double) -> Double {
-        var total = fallTime(floorY: floorY), v = Toss.g * total * (bounce ?? 0)
-        while v > 40 { total += 2 * v / Toss.g; v *= bounce ?? 0 }
-        return total
-    }
-}
-
-/// Something small that's alive on the floor: a beetle scuttling about or a moth fluttering low. A hungry owl hunts it.
-public struct Prey: Codable, Sendable, Equatable {
-    public enum Kind: String, Codable, Sendable { case beetle, moth, butterfly }
-    public var kind: Kind
-    public var x: Double, vx: Double
-    public var h = 0.0               // a moth's height above the floor
-    public var nextTurn = 0.0
-    public var caught = false
-}
-
-/// A flight is a quadratic Bézier from (x0, y0) through the pull of (vx, vy) to (x1, y1); a fall drops under gravity;
-/// a recovery is a few hard flaps that catch it in the air.
-public struct Flight: Codable, Sendable, Equatable {
-    public enum Kind: String, Codable, Sendable { case fly, fall, recover, climb }   // climb: a cat walking up or down (a side edge, or its tree under Reduce Motion)
-    public var kind: Kind
-    public var x0, y0, x1, y1, vx, vy: Double
-    public var start, len: Double
-    public var to: String           // the perch it lands on ("" for none: decides in the air)
-    public var dx: Double?          // landing spot along a window's top edge
-}
-
-/// How it's moving through the air, for the renderer.
-public enum FlightStage: String, Sendable { case takeoff, flap, glide, flare, fall, recover }
 
 /// The tree's perches: x from the tree's centre, h above the floor, in points.
 /// shortcut: copied from tools/art/bird_home.py (pixels × 1.5); change both together.
@@ -153,39 +134,37 @@ public func repairBirdHome(_ objects: inout [PetObject], maxX: Double) {
     }
 }
 
-/// Window tops it may land on, with the spots along each top edge: an ordinary window at least 200 pt wide on its
-/// screen, with ≥ 48 pt of room below the menu bar, at a spot where no other window — in front of it or behind it —
-/// overlaps the 48 pt the bird takes up above the edge (it's drawn behind every window, so it would be hidden), and
-/// clear of the traffic-light buttons at the left.
-public func perchableWindows(_ env: Environment) -> [(win: Win, xs: [Double])] {
-    var out: [(Win, [Double])] = []
-    for w in env.windows where w.box.w >= 200 && w.box.y - env.topY >= 48 && w.box.y < env.floorY - 60 {
-        var xs: [Double] = []
-        var x = w.box.x + 96
-        while x <= w.box.maxX - 24 {
-            let covered = env.windows.contains { $0.id != w.id && $0.box.x - 24 <= x && x <= $0.box.maxX + 24 && $0.box.y <= w.box.y + 4 && $0.box.maxY >= w.box.y - 48 }
-            if !covered && x >= env.minX && x <= env.maxX { xs.append(x) }
-            x += 24
-        }
-        if !xs.isEmpty { out.append((w, xs)) }
+/// A bird's (or owl's) brain: it perches on its tree, the floor and window tops, and flies between them.
+public struct BirdBrain: PetBrain {
+    public var s: BirdState
+    public internal(set) var lastScores: [String] = []
+    var calm = false
+
+    public init(seed: UInt64, species: Species = .bird) {
+        var rng = SplitMix(seed: seed)
+        let p = Personality.random(&rng)
+        var innate: [Kind: Double] = [:]
+        for k in species == .owl ? Kind.allCases : Kind.birdKinds { innate[k] = Double.random(in: -0.5...0.8, using: &rng) }
+        s = BirdState(personality: p, innate: innate, activity: Activity(act: .idle, target: nil, destX: nil, remaining: 3, started: 0), rng: rng)
+        s.species = species; s.perch = "floor"
     }
-    return out
-}
 
-struct Spot { var perch: String; var x: Double; var y: Double; var dx: Double? = nil }
+    public init(state: BirdState) { s = state }
 
-extension Brain {
-    var isBird: Bool { s.species == .bird || s.species == .owl }   // owls run on the bird engine
+    mutating func finish() {
+        let a = s.activity
+        s.lastDone[a.act] = s.time
+        if a.act == .carry || a.act == .play { s.carrying = nil }
+        remember(a, learn(a))
+    }
     var isOwl: Bool { s.species == .owl }
     var ledges: [Tree.Ledge] { isOwl ? Oak.branches : Tree.branches }
     var peg: (dx: Double, h: Double) { isOwl ? Oak.house : Tree.house }
     /// Sleep pressure from the clock: an owl's day is a bird's night (awake from dusk to dawn).
-    func clock(_ env: Environment) -> Double { Self.sleepiness(hour: isOwl ? (env.hour + 12).truncatingRemainder(dividingBy: 24) : env.hour) }
+    func clock(_ env: Environment) -> Double { Brain.sleepiness(hour: isOwl ? (env.hour + 12).truncatingRemainder(dividingBy: 24) : env.hour) }
     static let flySpeed = 230.0, hopSpeed = 50.0, takeoff = 0.3
 
-    func object(_ kind: Kind) -> PetObject? { s.objects.first { $0.kind == kind } }
     var treeX: Double { (object(.tree) ?? object(.oak))?.x ?? 1000 }
-    func windowID(_ perch: String?) -> Int? { perch.flatMap { $0.hasPrefix("w:") ? Int($0.dropFirst(2)) : nil } }
     func branch(_ perch: String?) -> Int? {
         guard let p = perch, p.hasPrefix("b"), let i = Int(p.dropFirst()), ledges.indices.contains(i) else { return nil }
         return i
@@ -244,7 +223,7 @@ extension Brain {
         return options.last!.0
     }
 
-    mutating func birdCandidates(_ env: Environment) -> [Candidate] {
+    mutating func candidates(_ env: Environment) -> [Candidate] {
         let n = s.needs, p = s.personality, circ = clock(env)
         var c: [Candidate] = []
         let away = env.userIdle > Brain.awayAfter ? 1.8 : 1
@@ -300,7 +279,7 @@ extension Brain {
 
     // MARK: - Doing things
 
-    mutating func birdStart(_ act: Act, target: String?, _ env: Environment) {
+    mutating func start(_ act: Act, target: String?, _ env: Environment) {
         // A bird sits a good while between moves: perched spells run longer than a dog's.
         let span: ClosedRange<Double> = switch act { case .idle: 40...180; case .lookAround: 8...25; case .groom: 20...60; case .fly: 20...90; default: act.duration }
         var a = Activity(act: act, target: target, destX: nil, remaining: rand(span), started: s.time)
@@ -313,7 +292,7 @@ extension Brain {
             s.activity = a
             flyTo(zoomPoint(env), env)
             s.flight?.len = 1e9                                          // a joy flight is steered, not a fixed curve (see flyTick)
-            s.zoomVX = s.facing * 0.75 * Brain.zoomSpeed; s.zoomVY = -0.66 * Brain.zoomSpeed   // up and away
+            s.zoomVX = s.facing * 0.75 * Self.zoomSpeed; s.zoomVY = -0.66 * Self.zoomSpeed   // up and away
             return
         case .fly:
             spot = choosePerch(env, nearYou: target == "you")
@@ -466,20 +445,9 @@ extension Brain {
 
     // MARK: - Moving
 
-    func bezier(_ f: Flight, _ t: Double) -> (Double, Double) {
-        let u = 1 - t
-        return (u * u * f.x0 + 2 * u * t * f.vx + t * t * f.x1, u * u * f.y0 + 2 * u * t * f.vy + t * t * f.y1)
-    }
-
     /// Off to a spot. Of a few arcs it takes the one most out in the open (through the gaps between windows);
     /// if there's none, it is glimpsed passing behind them.
     static let zoomSpeed = 320.0
-    /// Few windows open, or they cover little of the screen: what it does now will be seen, not hidden behind your work.
-    func clearDesktop(_ env: Environment) -> Bool {
-        let screenArea = (env.maxX - env.minX + 80) * max(1, env.floorY - env.topY)
-        let covered = env.windows.reduce(0) { $0 + $1.box.w * $1.box.h } / screenArea   // overlaps count twice: a rough measure is enough
-        return env.windows.count <= 2 || covered < 0.35
-    }
     /// A point in the open air somewhere across the desktop, well away from where it is now: a waypoint for a joy flight.
     /// `heading`: the way it's flying now; points roughly ahead are preferred, so it swoops on rather than doubling back.
     mutating func zoomPoint(_ env: Environment, heading: (Double, Double)? = nil) -> Spot {
@@ -499,7 +467,7 @@ extension Brain {
     /// How long a preening bout lasts: laid-back birds settle into it for longer.
     mutating func preenBout() -> Double { rand(3...8) * (0.7 + 0.8 * s.personality.laziness) }
     /// `heading`: carry on in this direction from where it is (a joy flight swooping on to its next waypoint), instead of picking an arc.
-    mutating func flyTo(_ spot: Spot, _ env: Environment, takeoff: Bool = true, speed: Double = Brain.flySpeed, heading: (Double, Double)? = nil) {
+    mutating func flyTo(_ spot: Spot, _ env: Environment, takeoff: Bool = true, speed: Double = Self.flySpeed, heading: (Double, Double)? = nil) {
         let x0 = s.x, y0 = s.y ?? env.floorY
         let dist = hypot(spot.x - x0, spot.y - y0)
         var best: (vx: Double, vy: Double, cost: Double) = ((x0 + spot.x) / 2, min(y0, spot.y), .infinity)
@@ -511,7 +479,7 @@ extension Brain {
             if cost < best.cost { best = (vx, vy, cost) }
         }
         s.flight = Flight(kind: .fly, x0: x0, y0: y0, x1: spot.x, y1: spot.y, vx: best.vx, vy: best.vy,
-                          start: s.time + (takeoff ? Brain.takeoff : 0), len: max(0.8, dist / speed + 0.3), to: spot.perch, dx: spot.dx)
+                          start: s.time + (takeoff ? Self.takeoff : 0), len: max(0.8, dist / speed + 0.3), to: spot.perch, dx: spot.dx)
         if let (hx, hy) = heading {   // a smooth turn: the new curve leaves along the old one's direction
             let n = max(1e-6, hypot(hx, hy)), ux = hx / n, uy = hy / n
             // near an edge the guide point may overshoot by up to 80 pt (the path itself only gets half as far), never bent sideways
@@ -540,7 +508,7 @@ extension Brain {
             var d = atan2(ty, tx) - cur
             while d > .pi { d -= 2 * .pi }; while d < -.pi { d += 2 * .pi }
             let rate = nearEdge ? 4.5 : 2.6   // banks hard near an edge
-            let a = cur + max(-rate * dt, min(rate * dt, d)), sp = Brain.zoomSpeed
+            let a = cur + max(-rate * dt, min(rate * dt, d)), sp = Self.zoomSpeed
             s.zoomVX = cos(a) * sp; s.zoomVY = sin(a) * sp
             s.x = min(max(s.x + s.zoomVX! * dt, env.minX - 20), env.maxX + 20)
             s.y = min(max(y + s.zoomVY! * dt, env.topY + 20), env.floorY - 20)
@@ -648,7 +616,7 @@ extension Brain {
     mutating func windowGone(closed: Bool, _ env: Environment) {
         s.perch = nil; s.perchDX = nil; s.rideSince = nil; s.rideLast = nil; s.coveredSince = nil
         finish()
-        guard closed && !calm else { birdStart(.fly, target: nil, env); return }
+        guard closed && !calm else { start(.fly, target: nil, env); return }
         s.activity = Activity(act: .react, target: nil, destX: nil, remaining: 1.5, started: s.time)
         setEmote("!", 1.5); s.crestUntil = s.time + 4
         let y0 = s.y ?? env.floorY, drop = min(110, max(0, env.floorY - y0))
@@ -660,12 +628,12 @@ extension Brain {
     mutating func flapOff(_ env: Environment, startled: Bool = true) {
         s.rideSince = nil; s.rideLast = nil; s.coveredSince = nil
         if startled { s.crestUntil = s.time + 2 }
-        finish(); birdStart(.fly, target: nil, env)
+        finish(); start(.fly, target: nil, env)
     }
 
     // MARK: - The tick
 
-    mutating func updateBird(_ dt: Double, _ env: Environment) {
+    public mutating func update(dt: Double, env: Environment) {
         defer { if let c = s.carrying, let i = s.objects.firstIndex(where: { $0.id == c }) { s.objects[i].x = s.x } }   // a toy in its talons goes where it goes
         s.time += dt
         if let t = s.toss, let i = s.objects.firstIndex(where: { $0.id == t.id }) {   // a flung or dropped toy falls (and bounces)
@@ -698,8 +666,8 @@ extension Brain {
         defer { s.wasClear = clear }
         if clear, s.wasClear == false, !calm, !inHouse, ![.sleep, .eat, .drink, .hunt, .carry, .kennel].contains(act), rand(0...1) < 0.35 {
             finish()
-            if s.time - (s.lastDone[.zoomies] ?? -1e9) > 600 { birdStart(.zoomies, target: nil, env) }
-            else { birdStart(.fly, target: nil, env) }
+            if s.time - (s.lastDone[.zoomies] ?? -1e9) > 600 { start(.zoomies, target: nil, env) }
+            else { start(.fly, target: nil, env) }
             return
         }
 
@@ -708,7 +676,7 @@ extension Brain {
             if shouldInterrupt() { finish(); decide(env); return }
             let a = s.activity.act
             if env.systemBusy && s.activity.target != "house" && a != .eat && a != .drink {   // the Mac's busy: into the birdhouse
-                finish(); birdStart(.kennel, target: "house", env); s.busyRetreat = true; return
+                finish(); start(.kennel, target: "house", env); s.busyRetreat = true; return
             }
         }
         var a = s.activity
@@ -717,7 +685,7 @@ extension Brain {
             else if s.busyRetreat == true { a.remaining = min(a.remaining, rand(20...90)); s.busyRetreat = nil }
         }
         if let dest = a.destX {   // hopping along its perch
-            let step = (isOwl ? (a.act == .hunt ? 34 : 18) : Brain.hopSpeed) * dt, d = dest - s.x   // an owl waddles, slowly (quicker, stalking prey)
+            let step = (isOwl ? (a.act == .hunt ? 34 : 18) : Self.hopSpeed) * dt, d = dest - s.x   // an owl waddles, slowly (quicker, stalking prey)
             if s.jumpAt == nil && !isOwl { jump(height: 7, length: 0.22) }   // birds hop; owls waddle
             if abs(d) <= step { s.x = dest; a.destX = nil; birdArrive(&a, env) }
             else { s.x += d > 0 ? step : -step; s.facing = d > 0 ? 1 : -1 }
@@ -747,8 +715,8 @@ extension Brain {
             if s.toss != nil { s.activity.remaining = 0.3; return }
             let toy = a.target
             finish()
-            if isOwl, let toy { birdStart(.hunt, target: toy, env) }
-            else if let toy, rand(0...1) < 0.2 { birdStart(.carry, target: toy, env) }
+            if isOwl, let toy { start(.hunt, target: toy, env) }
+            else if let toy, rand(0...1) < 0.2 { start(.carry, target: toy, env) }
             else { decide(env) }
             return
         }
@@ -770,7 +738,7 @@ extension Brain {
     // MARK: - You
 
     /// A click near it: startled, crest up; maybe a hop or a short flight.
-    mutating func birdPoke(_ env: Environment) {
+    public mutating func poke(env: Environment) {
         guard s.flight == nil, !inHouse else { return }
         if isOwl && s.activity.act == .sleep {   // woken by day: one slow, unimpressed look at you, then back to sleep
             finish(); s.activity = Activity(act: .idle, target: nil, destX: nil, remaining: rand(3...5), started: s.time); s.activity.front = true
@@ -779,13 +747,13 @@ extension Brain {
         setEmote("!", 1.2); s.crestUntil = s.time + 3
         finish()
         let r = rand(0...1)
-        if r < 0.3 && !calm { birdStart(.fly, target: nil, env); return }
-        birdStart(.react, target: nil, env)
+        if r < 0.3 && !calm { start(.fly, target: nil, env); return }
+        start(.react, target: nil, env)
         if r < 0.7 { jump(height: 10, length: 0.3) }
     }
 
     /// You're back after a while: crest up, a little hop, and it faces you wherever it's perched.
-    mutating func birdWelcome(_ env: Environment) {
+    public mutating func welcomeBack(env: Environment) {
         s.greetBoostUntil = s.time + 180
         guard s.flight == nil, !inHouse, ![.eat, .drink, .react, .greet].contains(s.activity.act) else { return }
         if s.activity.act == .sleep && s.needs.tiredness > 0.55 { return }
@@ -798,6 +766,15 @@ extension Brain {
     }
 
     /// App relaunch: it's in its birdhouse and comes out soon.
+    public mutating func resume(afterOffline secs: Double) { driftNeeds(secs); birdResume() }
+
+    public mutating func debugStart(_ act: Act, target: String?, env: Environment) {
+        calm = env.reduceMotion
+        s.attention = nil
+        finish(); start(act, target: target, env)
+        if act == .zoomies { s.activity.phase = "laps:24" }   // testing: a long joy flight to watch
+    }
+
     mutating func birdResume() {
         s.flight = nil; s.perch = "house"; s.perchDX = nil; s.y = nil
         s.x = treeX + peg.dx
@@ -805,7 +782,7 @@ extension Brain {
         s.activity.kennel = .inside
     }
 
-    var birdPose: Pose {
+    public var pose: Pose {
         let a = s.activity
         var p = Pose(x: s.x, facing: s.facing, anim: .stand, carrying: s.carrying, emote: s.emote, twitch: s.time < s.twitchUntil)
         p.y = s.y; p.act = a.act
@@ -852,7 +829,7 @@ extension Brain {
 
     /// Debug menu: fly to a window top now (if there's one it may land on).
     public mutating func debugFlyToWindow(env: Environment) {
-        guard isBird, let (w, xs) = perchableWindows(env).first else { return }
+        guard let (w, xs) = perchableWindows(env).first else { return }
         let x = xs[xs.count / 2]
         finish()
         s.activity = Activity(act: .fly, target: nil, destX: nil, remaining: 20, started: s.time)
@@ -861,7 +838,7 @@ extension Brain {
 
     /// Debug menu: behave as if the window it's on was just closed.
     public mutating func debugWindowClosed(env: Environment) {
-        guard isBird, s.flight == nil, !inHouse else { return }
+        guard s.flight == nil, !inHouse else { return }
         windowGone(closed: true, env)
     }
 }

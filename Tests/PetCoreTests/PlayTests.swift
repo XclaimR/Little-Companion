@@ -3,7 +3,7 @@ import Testing
 
 /// Grab-and-shake toys stay in its mouth for the whole game (including the steps it wanders with them).
 @Test func plushStaysInMouthWhilePlaying() {
-    var b = Brain(seed: 21)
+    var b = DogBrain(seed: 21)
     b.s.objects = defaultObjects(width: 1400)
     b.s.x = 500
     let env = Environment(minX: 40, maxX: 1360, hour: 11, userIdle: 0, cursorX: nil)
@@ -23,7 +23,7 @@ import Testing
     func wagTime(watching: Bool) -> Double {
         var total = 0.0
         for seed in 1...6 {
-            var b = Brain(seed: UInt64(seed))
+            var b = DogBrain(seed: UInt64(seed))
             b.s.objects = defaultObjects(width: 1400); b.s.x = 500
             b.s.needs = Needs(hunger: 0, thirst: 0, tiredness: 0, boredom: 0)
             let env = Environment(minX: 40, maxX: 1360, hour: 11, userIdle: 0, cursorX: watching ? 520 : nil)
@@ -45,7 +45,7 @@ import Testing
 
 /// A standing jump crouches, flies forward along an arc that peaks mid-way, then lands in a crouch.
 @Test func standingJumpArcsForward() {
-    var b = Brain(seed: 3)
+    var b = DogBrain(seed: 3)
     b.s.objects = defaultObjects(width: 1400); b.s.x = 500; b.s.facing = 1
     let env = Environment(minX: 40, maxX: 1360, hour: 11, userIdle: 0, cursorX: nil)
     b.debugStart(.sit, target: nil, env: env)
@@ -69,7 +69,7 @@ import Testing
     func falls(_ clumsiness: Double) -> Int {
         var n = 0
         for seed in 1...4 {
-            var b = Brain(seed: UInt64(seed))
+            var b = DogBrain(seed: UInt64(seed))
             b.s.personality.clumsiness = clumsiness
             b.s.objects = defaultObjects(width: 1400); b.s.x = 500
             let env = Environment(minX: 40, maxX: 1360, hour: 11, userIdle: 0, cursorX: nil)
@@ -86,7 +86,7 @@ import Testing
     #expect(clumsy >= 10)
     #expect(clumsy > graceful * 4)
 
-    var b = Brain(seed: 9)
+    var b = DogBrain(seed: 9)
     b.s.objects = defaultObjects(width: 1400); b.s.x = 500
     let env = Environment(minX: 40, maxX: 1360, hour: 11, userIdle: 0, cursorX: nil)
     b.debugStart(.zoomies, target: nil, env: env)
@@ -105,7 +105,7 @@ import Testing
 @Test func groomingLicksAndScratches() {
     var seen = Set<String>()
     for seed in 1...6 {
-        var b = Brain(seed: UInt64(seed))
+        var b = DogBrain(seed: UInt64(seed))
         b.s.objects = defaultObjects(width: 1400); b.s.x = 500
         let env = Environment(minX: 40, maxX: 1360, hour: 11, userIdle: 0, cursorX: nil)
         b.debugStart(.groom, target: nil, env: env)
@@ -123,7 +123,7 @@ import Testing
 /// Gulpers finish their meal quickly, dawdlers take their time; the bowl empties as it eats and is refilled later.
 @Test func eatingPaceFollowsPersonality() {
     func meal(energy: Double, laziness: Double) -> (secs: Double, sawHalf: Bool, emptyAfter: Bool, fullLater: Bool) {
-        var b = Brain(seed: 2)
+        var b = DogBrain(seed: 2)
         b.s.objects = defaultObjects(width: 1400); b.s.x = (b.s.objects.first { $0.id == "food" }!.x) - 24
         b.s.personality.energy = energy; b.s.personality.laziness = laziness
         b.s.needs.hunger = 0.9
@@ -144,7 +144,7 @@ import Testing
 /// inside the floor, and the dog runs after it — near the ends too, where it bounces back.
 @Test func kickedBallRollsAndStaysOnTheFloor() {
     for (seed, startX) in [(4, 500.0), (5, 70.0), (6, 1330.0)] {
-        var b = Brain(seed: UInt64(seed))
+        var b = DogBrain(seed: UInt64(seed))
         b.s.objects = [PetObject(id: "ball", kind: .ball, x: startX)]
         b.s.x = startX + (startX < 700 ? 24 : -24)   // beside it, on the side away from the near end: kicks it into the end
         let env = Environment(minX: 40, maxX: 1360, hour: 11, userIdle: 0, cursorX: nil)

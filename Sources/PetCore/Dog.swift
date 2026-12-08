@@ -1,25 +1,23 @@
 import Foundation
 
-/// Utility-AI brain: every decision scores all possible (act, target) pairs from needs, personality,
+/// A dog's utility-AI brain: every decision scores all possible (act, target) pairs from needs, personality,
 /// preferences, environment, history and noise, then picks one at random weighted by score.
 /// Rules are deterministic; all randomness comes from the dog's seeded RNG.
-public struct Brain: Sendable {
+public struct DogBrain: PetBrain {
     public var s: DogState
     /// Top candidates of the last decision, for the debug overlay.
-    public private(set) var lastScores: [String] = []
+    public internal(set) var lastScores: [String] = []
     /// The user asked for less motion (from the environment each update): no jumps, zoomies or tumbles, and no running.
     var calm = false
-    /// Seconds without input after which the user counts as away (sleep is likelier; coming back is a welcome).
-    public static let awayAfter = 600.0
 
-    public init(seed: UInt64, species: Species = .dog) {
+
+    public init(seed: UInt64) {
         var rng = SplitMix(seed: seed)
         let p = Personality.random(&rng)
         var innate: [Kind: Double] = [:]
-        for k in species == .owl || species == .cat ? Kind.allCases : species == .bird ? Kind.birdKinds : Kind.dogKinds { innate[k] = Double.random(in: -0.5...0.8, using: &rng) }
+        for k in Kind.dogKinds { innate[k] = Double.random(in: -0.5...0.8, using: &rng) }
         s = DogState(personality: p, innate: innate,
                      activity: Activity(act: .idle, target: nil, destX: nil, remaining: 3, started: 0), rng: rng)
-        if species != .dog { s.species = species; s.perch = "floor" }
     }
 
     public init(state: DogState) { s = state }
@@ -27,10 +25,8 @@ public struct Brain: Sendable {
     // MARK: - Public API
 
     public mutating func update(dt: Double, env: Environment) {
-        if isBird { updateBird(dt, env); return }
-        if isCat { updateCat(dt, env); return }
         s.time += dt
-        let circ = Self.sleepiness(hour: env.hour)
+        let circ = Brain.sleepiness(hour: env.hour)
         calm = env.reduceMotion
         defer { if calm { s.activity.running = nil } }   // Reduce Motion: walks, never runs
         if s.lastIdle > Brain.awayAfter && env.userIdle < 5 { welcomeBack(env: env) } // you came back
@@ -57,7 +53,7 @@ public struct Brain: Sendable {
         }
         if let at = s.fallAt {   // mid-stumble
             let t = s.time - at
-            if t >= (s.fallKind == .tumble ? Brain.tumbleLen : Brain.tripLen) { s.fallAt = nil; s.fallKind = nil; s.fallSpeed = nil }
+            if t >= (s.fallKind == .tumble ? Self.tumbleLen : Self.tripLen) { s.fallAt = nil; s.fallKind = nil; s.fallSpeed = nil }
             else if s.fallKind == .tumble {   // everything waits until it's back on its feet; it skids a little first
                 if t < 0.45 { s.x = min(max(s.x + s.facing * (s.fallSpeed ?? 60) * (1 - t / 0.45) * dt, env.minX), env.maxX) }
                 return
@@ -120,8 +116,6 @@ public struct Brain: Sendable {
     /// The user is back (after being away, or after the Mac slept). Greeting is likelier for a few minutes, and if the
     /// cursor isn't near the floor the dog says hello where it is: up from a light doze, sits facing you and wags.
     public mutating func welcomeBack(env: Environment) {
-        if isBird { birdWelcome(env); return }
-        if isCat { catWelcome(env); return }
         s.greetBoostUntil = s.time + 180
         guard env.cursorX == nil else { return }   // the cursor's near: it may come and greet you properly
         let a = s.activity
@@ -134,18 +128,8 @@ public struct Brain: Sendable {
         if s.personality.affection > 0.5 { setEmote("♥", 2) }
     }
 
-    /// Catches up on `gap` seconds of real time: a long gap (the app wasn't running) resumes from the save;
-    /// otherwise it's simulated in steps of at most 1 s so nothing is skipped.
-    public mutating func advance(by gap: Double, env: Environment) {
-        var gap = gap
-        if gap > 8 * 3600 { resume(afterOffline: gap); return }
-        while gap > 0 { let step = min(gap, 1); update(dt: step, env: env); gap -= step }
-    }
-
     /// A click on the dog: a nudge it may ignore, never a command.
     public mutating func poke(env: Environment) {
-        if isBird { birdPoke(env); return }
-        if isCat { catPoke(env); return }
         let a = s.activity
         if a.act == .kennel && a.kennel != .door { return }   // can't be clicked while it's in its kennel
         if a.act == .sleep && a.destX == nil {
@@ -178,18 +162,6 @@ public struct Brain: Sendable {
     public mutating func debugStart(_ act: Act, target: String?, env: Environment) {
         calm = env.reduceMotion
         s.attention = nil
-        if isBird {
-            finish(); birdStart(act, target: target, env)
-            if act == .zoomies { s.activity.phase = "laps:24" }   // testing: a long joy flight to watch
-            return
-        }
-        if isCat {
-            if act == .eat { s.needs.hunger = max(s.needs.hunger, 0.7) }
-            if act == .drink { s.needs.thirst = max(s.needs.thirst, 0.7) }
-            if act == .sleep { s.needs.tiredness = max(s.needs.tiredness, 0.6) }
-            finish(); catStart(act, target: target, env)
-            return
-        }
         finish(); start(act, target: target, env)
         if act == .kennel, s.objects.contains(where: { $0.id == target }) { s.activity.running = true }
         if act == .sleep { s.needs.tiredness = max(s.needs.tiredness, 0.6); s.nextDream = s.time + 4 }   // dream soon, for testing
@@ -200,15 +172,9 @@ public struct Brain: Sendable {
 
     /// App relaunch: needs drift toward neutral (capped) and the dog wakes in its favourite sleeping spot.
     public mutating func resume(afterOffline secs: Double) {
-        let k = min(1, max(0, secs) / (8 * 3600))
-        s.needs.hunger += (0.3 - s.needs.hunger) * k
-        s.needs.thirst += (0.3 - s.needs.thirst) * k
-        s.needs.tiredness += (0.2 - s.needs.tiredness) * k
-        s.needs.boredom += (0.3 - s.needs.boredom) * k
+        driftNeeds(secs)
         var spot = s.objects.filter { $0.kind.isSleepSpot }.max { pref($0) < pref($1) }
         if let o = spot, pref(o) < floorPref { spot = nil } // prefers the floor
-        if isBird { birdResume(); return }
-        if isCat { catResume(secs); return }
         if let spot { s.x = spot.x }
         s.carrying = nil
         s.activity = Activity(act: .sleep, target: spot?.id, destX: nil, remaining: rand(20...90), started: s.time)
@@ -216,8 +182,6 @@ public struct Brain: Sendable {
     }
 
     public var pose: Pose {
-        if isBird { return birdPose }
-        if isCat { return catPose }
         let a = s.activity
         let anim: Anim
         if a.destX != nil {
@@ -271,54 +235,14 @@ public struct Brain: Sendable {
         return pose
     }
 
-    /// Effective preference for an object, -1...1. Before any experience it's a faint hint of innate taste.
-    public func pref(_ o: PetObject) -> Double { s.learned[o.id] ?? 0.3 * (s.innate[o.kind] ?? 0) }
-    var floorPref: Double { s.learned["floor"] ?? 0.3 * (s.innate[.floor] ?? 0) }
-
-    /// 0...1 sleep pressure from the local clock: nights, an after-lunch dip, winding down in the evening.
-    public static func sleepiness(hour: Double) -> Double {
-        let night = (hour >= 22 || hour < 6.5) ? 1.0 : 0
-        let siesta = exp(-pow((hour - 14.5) / 1.5, 2)) * 0.6
-        let evening = (hour >= 19 && hour < 22) ? (hour - 19) / 3 * 0.8 : 0
-        return min(1, max(night, siesta, evening) + 0.1)
-    }
-
     // MARK: - Needs & preferences over time
-
-    mutating func evolveNeeds(_ dt: Double, circ: Double) {
-        let a = s.activity
-        let p = s.personality
-        s.needs.hunger += dt / (5 * 3600)
-        s.needs.thirst += dt / (3 * 3600)
-        if a.act == .kennel && a.kennel == .inside && a.destX == nil {
-            s.needs.tiredness -= dt / (5 * 3600)   // resting in its den: a light nap
-        } else if a.act == .sleep && a.destX == nil {
-            s.needs.tiredness -= dt / (3 * 3600) * (1.2 - 0.6 * circ) // sleeps deeper/longer at night
-        } else {
-            let effort = a.act == .zoomies ? 4.0 : a.act == .play ? 2.5 : a.destX != nil || s.flight != nil ? 1.5 : 1.0
-            s.needs.tiredness += dt / (5 * 3600) * effort * (0.6 + 0.8 * circ) * (1.2 - 0.6 * p.energy + 0.3 * p.laziness)
-            if ![.play, .zoomies, .swing, .bell, .splash].contains(a.act) { s.needs.boredom += dt / (1.5 * 3600) * (0.5 + p.playfulness) }
-        }
-        s.needs.clamp()
-    }
-
-    /// Unused preferences fade over ~2 weeks toward a faint version of innate taste, so the dog can change its mind.
-    mutating func decayPreferences(_ dt: Double) {
-        let k = dt / (14 * 86400)
-        for (id, v) in s.learned {
-            let kind = id == "floor" ? Kind.floor : s.objects.first { $0.id == id }?.kind
-            guard let kind else { continue }
-            let rest = 0.3 * (s.innate[kind] ?? 0)
-            s.learned[id] = v + (rest - v) * k
-        }
-    }
 
     // MARK: - Decision
 
-    struct Candidate { var act: Act; var target: String?; var score: Double }
+
 
     mutating func candidates(_ env: Environment) -> [Candidate] {
-        let n = s.needs, p = s.personality, circ = Self.sleepiness(hour: env.hour)
+        let n = s.needs, p = s.personality, circ = Brain.sleepiness(hour: env.hour)
         var c: [Candidate] = []
         func f(_ pref: Double) -> Double { exp(1.3 * pref) } // favourite ≈ 3.7×, disliked ≈ 0.3×; never certain
 
@@ -369,44 +293,18 @@ public struct Brain: Sendable {
         return c
     }
 
-    /// History: no immediate repeats (except sleep), cooldowns, then noise.
-    mutating func applyHistory(_ c: inout [Candidate]) {
-        let lastTarget = s.memory.last?.target
-        for i in c.indices {
-            let a = c[i].act
-            if a == s.activity.act && a != .sleep { c[i].score *= 0.35 }
-            if let t = c[i].target, t == lastTarget, a != .sleep, a != .eat, a != .drink { c[i].score *= 0.4 } // just did something with it
-            if a == .sniff, let t = c[i].target, let m = s.memory.last(where: { $0.act == .sniff && $0.target == t }), s.time - m.t < 900 { c[i].score *= 0.15 }
-            if let last = s.lastDone[a], s.time - last < a.cooldown { c[i].score *= 0.05 }
-            c[i].score *= exp(gauss() * 0.3)
-        }
-    }
-
-    mutating func decide(_ env: Environment) {
-        if let t = s.pendingCarry {
-            s.pendingCarry = nil
-            if s.objects.contains(where: { $0.id == t }) { start(.carry, target: t, env); return }
-        }
-        let c = isBird ? birdCandidates(env) : isCat ? catCandidates(env) : candidates(env)
-        lastScores = c.sorted { $0.score > $1.score }.prefix(6).map { "\($0.act.rawValue)\($0.target.map { ":" + $0 } ?? "") \(String(format: "%.2f", $0.score))" }
-        let pick: Candidate
-        if rand(0...1) < 0.03 {
-            let open = c.filter { $0.score > 0 }   // got distracted (never into something ruled out, like zoomies under Reduce Motion)
-            pick = open.isEmpty ? c[0] : open[Int.random(in: open.indices, using: &s.rng)]
-        } else {
-            let w = c.map { pow(max($0.score, 1e-6), 1.5) }
-            var r = rand(0...w.reduce(0, +))
-            var chosen = c[c.count - 1]
-            for (i, wi) in w.enumerated() { r -= wi; if r <= 0 { chosen = c[i]; break } }
-            pick = chosen
-        }
-        if isBird { birdStart(pick.act, target: pick.target, env) } else if isCat { catStart(pick.act, target: pick.target, env) } else { start(pick.act, target: pick.target, env) }
+    /// It was playing with the ball: it grabs it and trots off with it next.
+    mutating func preDecide(_ env: Environment) -> Bool {
+        guard let t = s.pendingCarry else { return false }
+        s.pendingCarry = nil
+        if s.objects.contains(where: { $0.id == t }) { start(.carry, target: t, env); return true }
+        return false
     }
 
     mutating func start(_ act: Act, target: String?, _ env: Environment) {
         var a = Activity(act: act, target: target, destX: nil, remaining: rand(act.duration), started: s.time)
         s.kickAt = nil
-        if act == .sleep { a.remaining *= 1 + 2 * Self.sleepiness(hour: env.hour) } // night sleeps run long
+        if act == .sleep { a.remaining *= 1 + 2 * Brain.sleepiness(hour: env.hour) } // night sleeps run long
         let o = target.flatMap { id in s.objects.first { $0.id == id } }
         switch act {
         case .eat, .drink, .sniff:
@@ -447,16 +345,7 @@ public struct Brain: Sendable {
         s.activity = a
     }
 
-    static let ballFriction = 140.0   // points/s² a rolling ball slows by
 
-    /// A kicked ball rolls on, slowing to a stop, and bounces back off the ends of the floor.
-    mutating func roll(_ i: Int, _ v: Double, _ dt: Double, _ env: Environment) {
-        var v = v, x = s.objects[i].x + v * dt
-        if x < env.minX || x > env.maxX { x = min(max(x, env.minX), env.maxX); v = -v * 0.5 }
-        v -= (v > 0 ? 1 : -1) * min(abs(v), Self.ballFriction * dt)
-        s.objects[i].x = x
-        s.objects[i].vx = abs(v) < 4 ? nil : v
-    }
 
     /// Reached the destination.
     mutating func arrive(_ a: inout Activity, _ env: Environment) {
@@ -509,7 +398,7 @@ public struct Brain: Sendable {
                             s.kickAt = nil
                             s.nextRoll = s.time + rand(2.5...5)
                             let dir: Double = bx >= s.x ? 1 : -1, dist = rand(30...90)   // away from it
-                            s.objects[i].vx = dir * (2 * Self.ballFriction * dist).squareRoot()   // just enough to roll `dist`
+                            s.objects[i].vx = dir * (2 * Brain.ballFriction * dist).squareRoot()   // just enough to roll `dist`
                             let rest = min(max(bx + dir * dist, env.minX), env.maxX)
                             a.destX = min(max(rest - dir * 24, env.minX), env.maxX)
                             a.running = dist > 40
@@ -524,7 +413,7 @@ public struct Brain: Sendable {
             }
         case .sniff: s.needs.boredom -= dt / 200
         case .sleep:
-            if s.needs.tiredness <= 0.02 && Self.sleepiness(hour: env.hour) < 0.6 { a.remaining = 0 }   // rested: up — except at night, when it dozes on
+            if s.needs.tiredness <= 0.02 && Brain.sleepiness(hour: env.hour) < 0.6 { a.remaining = 0 }   // rested: up — except at night, when it dozes on
             dreamTick()
             if rand(0...1) < dt * 0.0025 { chooseSleepPos(); s.twitchUntil = s.time + 0.6 }   // resettles every few minutes
         case .lookAround: if rand(0...1) < dt * 0.6 { s.facing = -s.facing }
@@ -551,54 +440,15 @@ public struct Brain: Sendable {
             if s.attention == .follow { s.attention = nil; s.attentionUntil = nil }
             if rand(0...1) < 0.2 + 0.6 * s.personality.playfulness * mood { jump(height: 22 + 8 * s.personality.energy, length: 0.5) }   // pounce
         }
-        var enjoyment: Double?
-        let learnable: Set<Act> = [.play, .carry, .sniff, .sleep, .eat, .kennel]
-        if learnable.contains(a.act), a.destX == nil || a.act == .carry {
-            let o = a.target.flatMap { id in s.objects.first { $0.id == id } }
-            let key = o?.id ?? (a.act == .sleep ? "floor" : nil)
-            let kind = o?.kind ?? .floor
-            if let key {
-                let taste = s.innate[kind] ?? 0
-                let mood = (a.act == .play || a.act == .carry) ? (s.personality.playfulness - 0.5) * 0.4 : 0
-                let e = taste + mood + gauss() * 0.35
-                enjoyment = e
-                let current = s.learned[key] ?? 0.3 * taste
-                let rate = a.act == .sniff ? 0.04 : 0.12
-                s.learned[key] = min(1, max(-1, current + rate * (e - current)))
-            }
-        }
+        let enjoyment = learn(a)
         if a.act == .sleep, let pos = s.sleepPos?.rawValue {   // comfiest positions become favourites
             let key = "pos:" + pos
             let e = (s.posTaste?[pos] ?? 0) + gauss() * 0.3
             let current = s.learned[key] ?? 0.3 * (s.posTaste?[pos] ?? 0)
             s.learned[key] = min(1, max(-1, current + 0.12 * (e - current)))
         }
-        s.memory.append(Memory(t: s.time, act: a.act, target: a.target, enjoyment: enjoyment))
-        if s.memory.count > 200 { s.memory.removeFirst(s.memory.count - 200) }
+        remember(a, enjoyment)
     }
-
-    /// Urgent needs can break into an activity; sleep only for the most urgent.
-    func shouldInterrupt() -> Bool {
-        let a = s.activity.act, n = s.needs
-        switch a {
-        case .sleep: return n.hunger > 0.97 || n.thirst > 0.97
-        case .eat, .drink, .react, .stretch, .hunt: return false   // an owl eats by hunting: never cut a hunt short
-        default: return (n.hunger > 0.85 && a != .eat) || (n.thirst > 0.85 && a != .drink) || n.tiredness > 0.92
-        }
-    }
-
-    func novelty(_ o: PetObject) -> Double { exp(-(s.time - o.addedAt) / (3 * 3600)) }
-
-    /// Every minute or few of sleep, a short dream: paws paddle, the tail tip and an ear twitch.
-    mutating func dreamTick() {
-        guard s.time >= (s.nextDream ?? s.activity.started + rand(20...90)) else { return }
-        if s.nextDream == nil { s.nextDream = s.activity.started + rand(20...90); return }
-        // Playful, energetic dogs dream more often and twitch longer; lazy ones barely stir.
-        let lively = 0.4 + s.personality.playfulness + 0.6 * s.personality.energy - 0.4 * s.personality.laziness
-        s.nextDream = s.time + rand(60...300) / max(0.3, lively)
-        s.twitchUntil = s.time + rand(1.0...2.5) * max(0.5, lively)
-    }
-
 
     /// Picks how to lie: weighted by its developing favourite (hidden taste + experience); belly-up only when relaxed.
     mutating func chooseSleepPos() {
@@ -632,23 +482,6 @@ public struct Brain: Sendable {
 
     // MARK: - Jumps and the cursor
 
-    /// How fast it eats and drinks: energetic, eager dogs gulp (up to ~1.6×); lazy ones dawdle (down to ~0.55×).
-    public var eatPace: Double { let p = s.personality; return 0.55 + 0.7 * p.energy + 0.35 * (1 - p.laziness) }
-
-    /// How full the food bowl looks, 0...1: it empties as it eats and is refilled a few minutes after the meal.
-    public var foodLeft: Double {
-        let a = s.activity
-        if a.act == .eat, a.destX == nil, let total = a.total, total > 0 { return max(0, min(1, a.remaining / total)) }
-        if let t = s.lastDone[.eat], s.time - t < 300 { return 0 }
-        return 1
-    }
-
-    /// 0 (needs unmet) ... 1 (fed, watered, rested, entertained).
-    public var mood: Double {
-        let n = s.needs
-        return max(0, min(1, 1 - (0.3 * n.hunger + 0.3 * n.thirst + 0.25 * n.boredom + 0.15 * n.tiredness)))
-    }
-
     static let tripLen = 0.45, tumbleLen = 2.3
 
     /// nil when standing still; otherwise whether it is going fast (running or zoomies) rather than walking.
@@ -665,14 +498,6 @@ public struct Brain: Sendable {
 
     /// Testing hook: trip (or tumble) right now.
     public mutating func debugFall(tumble: Bool) { fall(tumble: tumble) }
-
-    /// A jump layers on top of whatever it is doing; it never replaces the activity.
-    mutating func jump(height: Double, length: Double) {
-        guard s.jumpAt == nil, !calm else { return }
-        // Standing jumps gather into a crouch first; on the move it springs straight off its stride.
-        s.jumpAt = s.time + (s.activity.destX == nil ? Brain.jumpCrouch : 0); s.jumpLen = length; s.jumpHeight = height
-    }
-    static let jumpCrouch = 0.14, jumpLand = 0.12
 
     /// Shock: a quick startled jump with a "!", waking it if asleep.
     public mutating func startle(env: Environment, strength: Double = 1) {
@@ -730,12 +555,5 @@ public struct Brain: Sendable {
         }
     }
 
-    // MARK: - Randomness
 
-    mutating func rand(_ r: ClosedRange<Double>) -> Double { Double.random(in: r, using: &s.rng) }
-    mutating func gauss() -> Double {
-        let u1 = max(1e-12, rand(0...1)), u2 = rand(0...1)
-        return sqrt(-2 * log(u1)) * cos(2 * .pi * u2)
-    }
-    mutating func setEmote(_ e: String, _ secs: Double) { s.emote = e; s.emoteUntil = s.time + secs }
 }

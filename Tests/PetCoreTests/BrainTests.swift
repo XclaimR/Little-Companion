@@ -16,7 +16,7 @@ func aDayAloneHoldsInvariants(seed: UInt64) {
 }
 
 @Test func clickingASleepingDogCanStartleItAwake() {
-    var b = Brain(seed: 3)
+    var b = DogBrain(seed: 3)
     let env = Environment(minX: 40, maxX: 1400, hour: 14, userIdle: 0, cursorX: nil)
     b.s.needs.tiredness = 0   // rested enough that it always wakes
     var woke = false
@@ -30,7 +30,7 @@ func aDayAloneHoldsInvariants(seed: UInt64) {
 }
 
 @Test func goesIntoTheKennelWhenTheMacIsBusy() {
-    var b = Brain(seed: 11)
+    var b = DogBrain(seed: 11)
     b.s.objects = defaultObjects(width: 1400)
     b.s.x = 900
     b.s.activity = Activity(act: .idle, target: nil, destX: nil, remaining: 5, started: 0)
@@ -60,7 +60,7 @@ func aDayAloneHoldsInvariants(seed: UInt64) {
 }
 
 @Test func enjoyableToyBecomesFavourite() {
-    var b = Brain(seed: 7)
+    var b = DogBrain(seed: 7)
     b.s.innate[.ball] = 0.8
     b.s.objects = [PetObject(id: "ball", kind: .ball, x: 300)]
     let before = b.pref(b.s.objects[0])
@@ -69,7 +69,7 @@ func aDayAloneHoldsInvariants(seed: UInt64) {
 }
 
 @Test func stateRoundTripsThroughJSON() throws {
-    let r = Brain(seed: 9).s
+    let r = DogBrain(seed: 9).s
     let back = try JSONDecoder().decode(DogState.self, from: JSONEncoder().encode(r))
     #expect(back == r)
 }

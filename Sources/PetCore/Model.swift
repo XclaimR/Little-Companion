@@ -1,5 +1,9 @@
 import Foundation
 
+/// What kind of pet. One engine: a species is its acts, its home and how it moves (dogs walk the floor;
+/// birds hop and fly between perches at different heights; owls are birds that live by night).
+public enum Species: String, Codable, Sendable { case dog, bird, owl, cat }
+
 /// Deterministic, persistable RNG (SplitMix64). Same seed → same dog, same day.
 public struct SplitMix: RandomNumberGenerator, Codable, Sendable, Equatable {
     public var state: UInt64
@@ -135,8 +139,8 @@ public struct Memory: Codable, Sendable, Equatable {
     public var enjoyment: Double?
 }
 
-/// Everything about the dog that persists between launches.
-public struct DogState: Codable, Sendable, Equatable {
+/// Everything about a dog that persists between launches.
+public struct DogState: PetState {
     /// Save format version. A save from a newer build is never overwritten (see Store).
     public static let currentVersion = 1
     public var version = DogState.currentVersion
@@ -159,7 +163,6 @@ public struct DogState: Codable, Sendable, Equatable {
     public var greetBoostUntil: Double = 0
     public var lastIdle: Double = 0
     public var nextInterruptCheck: Double = 0
-    // Optional so saves from before these existed still load.
     public var jumpAt: Double?            // a jump in progress started at this time
     public var jumpLen: Double?
     public var jumpHeight: Double?
@@ -179,45 +182,7 @@ public struct DogState: Codable, Sendable, Equatable {
     public var fallKind: FallKind?
     public var fallSpeed: Double?       // how fast it was going, for the slide
     public var pendingCarry: String?    // pick this toy up and trot off with it next
-    // A bird's (see Bird.swift); nil for a dog.
     public var species: Species?        // nil: a dog (every save before birds)
-    public var y: Double?               // feet, in screen points from the top (perched: follows its perch)
-    public var perch: String?           // "floor", "b0"…"b3" (branches), "swing", "bell", "house", "w:<window id>"
-    public var perchDX: Double?         // on a window: how far along its top edge from the left
-    public var flight: Flight?          // in the air
-    public var rideSince: Double?, rideLast: Double?   // riding a window being dragged: since, and last moved
-    public var coveredSince: Double?    // its window's top edge has been covered by another window since
-    public var wobbleUntil: Double?     // balancing (a wobbly landing, or riding a moving window)
-    public var crestUntil: Double?      // crest up (excited or startled) until then
-    public var lastNearYou: Double?     // last moved to a window near your recent activity
-    public var huntAt: Double?          // an owl: when it settled to stare (the hunt runs on from there)
-    public var rollTo: Double?          // an owl's pinecone is rolling to here
-    public var toss: Toss?              // a toy flung (an owl's mouse) or dropped (a parrot's ball) from a perch: it's falling
-    public var prey: Prey?              // the beetle or moth a hungry owl is after
-    public var boutUntil: Double?       // preening comes in bouts, with pauses to look round between them
-    public var zoomVX: Double?, zoomVY: Double?   // on a joy flight: its velocity (it steers, turning at a limited rate)
-    public var wasClear: Bool?          // the desktop was fairly clear last tick (to notice you arriving on it)
-    // A cat's (see Cat.swift); nil otherwise.
-    public var name: String?            // which cat: its flavour of personality (miso, inky, clover, earl)
-    public var bond: Double?            // earned affection, 0...1: grows with time near you, fades while you're away
-    public var bondFloor: Double?       // it never fades below this (a share of the best it has been)
-    public var route: [String]?         // perches still to leap to on the way somewhere
-    public var goalX: Double?           // where along the last perch it's going
-    public var box: CatBox?             // today's cardboard box, while it's out
-    public var nextBoxAt: Double?       // when the next box turns up
-    public var landAt: Double?          // landed from a fall at this time
-    public var splat: Bool?             // ...flat on its belly (clumsy), rather than on its feet
-    public var hangUntil: Double?       // came up short on a jump: hanging on to the edge until then
-    public var peekUntil: Double?       // one eye open (clicked while asleep)
-    public var purrUntil: Double?       // purring (a tiny silent shiver)
-    public var snubPending: Bool?       // you were away a long time: it'll turn its back when you're back
-    public var stalkX: Double?          // stalking: where the cursor was when it started (it never follows far)
-    public var lastCursorY: Double?
-    public var cursorMovedAt: Double?   // the cursor last moved at this time
-    public var swatUntil: Double?       // a playful swat (belly-up, clicked again)
-    public var fadeIn: String?, fadeAt: Double?   // a toy that has just appeared up on a window top
-    public var wandAt: Double?          // the feather wand was last batted at this time (it swings)
-    public var tail: String?, tailUntil: Double?  // a tail mood for a moment: "puff" (startled), "flick" (annoyed)
 }
 
 /// What the outside world tells the brain each tick.

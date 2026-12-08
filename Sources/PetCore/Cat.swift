@@ -1,5 +1,72 @@
 import Foundation
 
+/// Everything about a cat that persists between launches.
+public struct CatState: PetState {
+    public var version = DogState.currentVersion
+    public var personality: Personality
+    public var innate: [Kind: Double]          // true hidden taste, -1...1
+    public var learned: [String: Double] = [:] // object id (or "floor") → developed preference, -1...1
+    public var needs = Needs()
+    public var objects: [PetObject] = []
+    public var x: Double = 200
+    public var facing: Double = 1
+    public var activity: Activity
+    public var carrying: String?
+    public var lastDone: [Act: Double] = [:]
+    public var memory: [Memory] = []
+    public var time: Double = 0                 // simulated seconds since adoption
+    public var rng: SplitMix
+    public var emote: String?
+    public var emoteUntil: Double = 0
+    public var twitchUntil: Double = 0
+    public var greetBoostUntil: Double = 0
+    public var lastIdle: Double = 0
+    public var nextInterruptCheck: Double = 0
+    public var jumpAt: Double?            // a jump in progress started at this time
+    public var jumpLen: Double?
+    public var jumpHeight: Double?
+    public var attention: Attention?      // how it is reacting to the cursor
+    public var attentionUntil: Double?
+    public var attentionCooldown: Double?
+    public var lastCursorX: Double?
+    public var busyRetreat: Bool?       // went into the kennel because the Mac was busy
+    public var nextRoll: Double?        // when the ball it's playing with next rolls away
+    public var kickAt: Double?          // paw raised: it bats the ball at this time
+    public var nextDream: Double?       // when the next dream (twitching) starts while asleep
+    public var species: Species?        // nil: a dog (every save before birds)
+    public var y: Double?               // feet, in screen points from the top (perched: follows its perch)
+    public var perch: String?           // "floor", "b0"…"b3" (branches), "swing", "bell", "house", "w:<window id>"
+    public var perchDX: Double?         // on a window: how far along its top edge from the left
+    public var flight: Flight?          // in the air
+    public var rideSince: Double?, rideLast: Double?   // riding a window being dragged: since, and last moved
+    public var coveredSince: Double?    // its window's top edge has been covered by another window since
+    public var wobbleUntil: Double?     // balancing (a wobbly landing, or riding a moving window)
+    public var huntAt: Double?          // an owl: when it settled to stare (the hunt runs on from there)
+    public var toss: Toss?              // a toy flung (an owl's mouse) or dropped (a parrot's ball) from a perch: it's falling
+    public var prey: Prey?              // the beetle or moth a hungry owl is after
+    public var name: String?            // which cat: its flavour of personality (miso, inky, clover, earl)
+    public var bond: Double?            // earned affection, 0...1: grows with time near you, fades while you're away
+    public var bondFloor: Double?       // it never fades below this (a share of the best it has been)
+    public var route: [String]?         // perches still to leap to on the way somewhere
+    public var goalX: Double?           // where along the last perch it's going
+    public var box: CatBox?             // today's cardboard box, while it's out
+    public var nextBoxAt: Double?       // when the next box turns up
+    public var landAt: Double?          // landed from a fall at this time
+    public var splat: Bool?             // ...flat on its belly (clumsy), rather than on its feet
+    public var hangUntil: Double?       // came up short on a jump: hanging on to the edge until then
+    public var peekUntil: Double?       // one eye open (clicked while asleep)
+    public var purrUntil: Double?       // purring (a tiny silent shiver)
+    public var snubPending: Bool?       // you were away a long time: it'll turn its back when you're back
+    public var stalkX: Double?          // stalking: where the cursor was when it started (it never follows far)
+    public var lastCursorY: Double?
+    public var cursorMovedAt: Double?   // the cursor last moved at this time
+    public var swatUntil: Double?       // a playful swat (belly-up, clicked again)
+    public var fadeIn: String?, fadeAt: Double?   // a toy that has just appeared up on a window top
+    public var wandAt: Double?          // the feather wand was last batted at this time (it swings)
+    public var tail: String?, tailUntil: Double?  // a tail mood for a moment: "puff" (startled), "flick" (annoyed)
+    var airborne: Bool { flight != nil }
+}
+
 /// Today's cardboard box: where it sits on the floor, what kind it is, and until when it's out.
 public struct CatBox: Codable, Sendable, Equatable {
     public enum Style: String, Codable, Sendable { case big, small, tipped }
@@ -40,8 +107,29 @@ public func repairCatHome(_ objects: inout [PetObject], minX: Double, maxX: Doub
     }
 }
 
-extension Brain {
-    var isCat: Bool { s.species == .cat }
+/// A cat's brain: floor, its tree, its box and window tops, reached by leaps a cat could make.
+public struct CatBrain: PetBrain {
+    public var s: CatState
+    public internal(set) var lastScores: [String] = []
+    var calm = false
+
+    public init(seed: UInt64) {
+        var rng = SplitMix(seed: seed)
+        let p = Personality.random(&rng)
+        var innate: [Kind: Double] = [:]
+        for k in Kind.allCases { innate[k] = Double.random(in: -0.5...0.8, using: &rng) }
+        s = CatState(personality: p, innate: innate, activity: Activity(act: .idle, target: nil, destX: nil, remaining: 3, started: 0), rng: rng)
+        s.species = .cat; s.perch = "floor"
+    }
+
+    public init(state: CatState) { s = state }
+
+    mutating func finish() {
+        let a = s.activity
+        s.lastDone[a.act] = s.time
+        if a.act == .carry || a.act == .play { s.carrying = nil }
+        remember(a, learn(a))
+    }
     /// How far up it leaps in one go, how far down it jumps, and the widest gap it clears (points).
     static let catUp = 80.0, catDrop = 300.0, catGap = 220.0
     static let leapSpeed = 380.0, climbSpeed = 60.0
@@ -107,7 +195,7 @@ extension Brain {
         case "top": return catTreeX + CatTree.top.from ... catTreeX + CatTree.top.to
         case "cubby": let x = catTreeX + CatTree.cubby.dx; return x...x
         case "box": return s.box.map { $0.x...$0.x }
-        default: return windowID(perch) != nil ? perchRange(perch, env) : nil
+        default: return windowRange(perch, env)
         }
     }
 
@@ -121,9 +209,9 @@ extension Brain {
         if ["cubby", "box"].contains(from) || ["cubby", "box"].contains(to) { return (from == "floor" || to == "floor") && catRange(to, env) != nil }
         guard let y0 = catY(from, env), let y1 = catY(to, env), let r0 = catRange(from, env), let r1 = catRange(to, env) else { return false }
         let rise = y0 - y1
-        if calm { return Set(["floor", "roof", "top"]).isSuperset(of: [from, to]) && abs(rise) < Brain.catUp }
-        guard rise <= Brain.catUp, -rise <= Brain.catDrop else { return false }
-        return max(0, r1.lowerBound - r0.upperBound, r0.lowerBound - r1.upperBound) <= Brain.catGap
+        if calm { return Set(["floor", "roof", "top"]).isSuperset(of: [from, to]) && abs(rise) < Self.catUp }
+        guard rise <= Self.catUp, -rise <= Self.catDrop else { return false }
+        return max(0, r1.lowerBound - r0.upperBound, r0.lowerBound - r1.upperBound) <= Self.catGap
     }
 
     /// Now and then it climbs up the side edge of a short window that stands on the floor (≤ 200 pt tall), instead of leaping.
@@ -174,7 +262,7 @@ extension Brain {
                 s.route!.removeFirst()
                 s.facing = left ? 1 : -1
                 s.flight = Flight(kind: .climb, x0: s.x, y0: s.y ?? env.floorY, x1: s.x, y1: w.box.y, vx: 0, vy: 0, start: s.time,
-                                  len: max(1, ((s.y ?? env.floorY) - w.box.y) / Brain.climbSpeed), to: "pull:" + next, dx: left ? rn.lowerBound - w.box.x : rn.upperBound - w.box.x)
+                                  len: max(1, ((s.y ?? env.floorY) - w.box.y) / Self.climbSpeed), to: "pull:" + next, dx: left ? rn.lowerBound - w.box.x : rn.upperBound - w.box.x)
                 s.perch = nil
                 return true
             }
@@ -206,7 +294,7 @@ extension Brain {
         } else {
             let short = y1 < y0 - 20 && rand(0...1) < 0.12 * s.personality.clumsy
             s.flight = Flight(kind: .fly, x0: s.x, y0: y0, x1: x, y1: y1 + (short ? 22 : 0), vx: (s.x + x) / 2, vy: min(y0, y1) - 18 - dist * 0.15,
-                              start: s.time + 0.25, len: max(0.35, dist / Brain.leapSpeed + 0.15), to: short ? "hang:" + to : to, dx: dx)
+                              start: s.time + 0.25, len: max(0.35, dist / Self.leapSpeed + 0.15), to: short ? "hang:" + to : to, dx: dx)
         }
         if abs(x - s.x) > 2 { s.facing = x > s.x ? 1 : -1 }
         s.perch = nil; s.perchDX = nil; s.rideSince = nil; s.rideLast = nil; s.coveredSince = nil
@@ -237,7 +325,7 @@ extension Brain {
         a.phase = "climbDown"; s.activity = a
         s.facing = left ? 1 : -1   // facing the window's edge, backing down it
         s.flight = Flight(kind: .climb, x0: s.x, y0: w.box.y, x1: ex, y1: bottom, vx: 0, vy: 0, start: s.time,
-                          len: max(1, (bottom - w.box.y) / Brain.climbSpeed), to: bottom >= env.floorY - 2 ? "floor" : "drop")
+                          len: max(1, (bottom - w.box.y) / Self.climbSpeed), to: bottom >= env.floorY - 2 ? "floor" : "drop")
         s.perch = nil; s.perchDX = nil
     }
 
@@ -275,8 +363,8 @@ extension Brain {
         }
         if f.to == "drop" {   // at the bottom of a window's side: hop down the rest
             s.perch = "air"
-            if env.floorY - f.y1 <= Brain.catDrop && !calm { catLeap("floor", x: s.x - s.facing * 20, env) }
-            else { s.flight = Flight(kind: .climb, x0: s.x, y0: f.y1, x1: s.x, y1: env.floorY, vx: 0, vy: 0, start: s.time, len: max(1, (env.floorY - f.y1) / Brain.climbSpeed), to: "floor") }
+            if env.floorY - f.y1 <= Self.catDrop && !calm { catLeap("floor", x: s.x - s.facing * 20, env) }
+            else { s.flight = Flight(kind: .climb, x0: s.x, y0: f.y1, x1: s.x, y1: env.floorY, vx: 0, vy: 0, start: s.time, len: max(1, (env.floorY - f.y1) / Self.climbSpeed), to: "floor") }
             return
         }
         s.perch = f.to; s.perchDX = f.dx
@@ -321,7 +409,7 @@ extension Brain {
 
     // MARK: - Choosing
 
-    mutating func catCandidates(_ env: Environment) -> [Candidate] {
+    mutating func candidates(_ env: Environment) -> [Candidate] {
         let n = s.needs, p = s.personality, circ = Self.catSleepiness(hour: env.hour), fl = flavor
         var c: [Candidate] = []
         func f(_ x: Double) -> Double { exp(1.3 * x) }
@@ -372,7 +460,7 @@ extension Brain {
 
     // MARK: - Doing things
 
-    mutating func catStart(_ act: Act, target: String?, _ env: Environment) {
+    mutating func start(_ act: Act, target: String?, _ env: Environment) {
         let span: ClosedRange<Double> = switch act { case .eat: 6...12; case .drink: 4...8; case .idle: 20...90; case .lookAround: 5...12; case .hunt: 25...40; default: act.duration }
         var a = Activity(act: act, target: target, destX: nil, remaining: rand(span), started: s.time)
         if act == .sleep { a.remaining *= 1 + 1.5 * Self.catSleepiness(hour: env.hour) }
@@ -499,7 +587,7 @@ extension Brain {
                 else if s.time >= s.kickAt! {
                     s.kickAt = nil; s.nextRoll = s.time + rand(2...4.5)
                     let dir: Double = tx >= s.x ? 1 : -1, dist = rand(30...110)
-                    s.objects[i].vx = dir * (2 * Self.ballFriction * dist).squareRoot()
+                    s.objects[i].vx = dir * (2 * Brain.ballFriction * dist).squareRoot()
                     if rand(0...1) < 0.35 { jump(height: 16, length: 0.4) }   // a pounce after it
                 }
             }
@@ -589,7 +677,7 @@ extension Brain {
         if !calm, near < 150, speed > 5, speed < 300, s.perch == "floor", s.needs.tiredness < 0.7,
            s.time - (s.lastDone[.stalk] ?? -1e9) > 900 / flavor.mischief,
            rand(0...1) < dt * 0.25 * p.playfulness * flavor.mischief * mood {
-            finish(); catStart(.stalk, target: nil, env); return
+            finish(); start(.stalk, target: nil, env); return
         }
         if near < 200, s.attention == nil, s.time >= (s.attentionCooldown ?? 0) {
             s.attentionCooldown = s.time + rand(10...30)
@@ -599,7 +687,7 @@ extension Brain {
 
     // MARK: - The tick
 
-    mutating func updateCat(_ dt: Double, _ env: Environment) {
+    public mutating func update(dt: Double, env: Environment) {
         defer { if let c = s.carrying, let i = s.objects.firstIndex(where: { $0.id == c }) { s.objects[i].x = s.x + s.facing * 22; s.objects[i].y = nil; s.objects[i].vx = nil } }
         s.time += dt
         calm = env.reduceMotion
@@ -636,7 +724,7 @@ extension Brain {
             if shouldInterrupt() && s.activity.act != .snub { finish(); decide(env); return }
             let act = s.activity.act
             if env.systemBusy && s.perch != "cubby" && ![.eat, .drink, .kennel].contains(act) && s.activity.phase != "falling" {   // the Mac's busy: into its cubby
-                finish(); catStart(.kennel, target: "cubby", env); s.busyRetreat = true; return
+                finish(); start(.kennel, target: "cubby", env); s.busyRetreat = true; return
             }
         }
         var a = s.activity
@@ -669,13 +757,13 @@ extension Brain {
         if a.phase == "landed" {   // after a fall: a "meant to do that" groom, or (after a splat) a scramble off
             let splat = s.splat == true
             finish(); s.splat = nil
-            if splat { catStart(.wander, target: nil, env); s.activity.running = !calm; s.activity.destX = clamp(s.x + s.facing * rand(60...120), env.minX...env.maxX) }
-            else { catStart(.groom, target: nil, env); s.activity.phase = "smug"; s.activity.remaining = rand(3...5) }
+            if splat { start(.wander, target: nil, env); s.activity.running = !calm; s.activity.destX = clamp(s.x + s.facing * rand(60...120), env.minX...env.maxX) }
+            else { start(.groom, target: nil, env); s.activity.phase = "smug"; s.activity.remaining = rand(3...5) }
             return
         }
         if a.phase == "flick" {   // annoyed: walks off, away from you
             let away: Double = env.cursorX.map { $0 > s.x ? -1 : 1 } ?? -s.facing
-            finish(); catStart(.wander, target: nil, env)
+            finish(); start(.wander, target: nil, env)
             s.route = nil; s.activity.destX = clamp(s.x + away * rand(120...220), (catRange(s.perch ?? "floor", env) ?? env.minX...env.maxX))
             return
         }
@@ -743,7 +831,7 @@ extension Brain {
 
     /// A click: content → a slow blink or a belly roll (click again → a playful swat); grumpy → ear flick, tail lash, walks off;
     /// asleep → one eye opens, and closes again.
-    mutating func catPoke(_ env: Environment) {
+    public mutating func poke(env: Environment) {
         guard s.flight == nil, s.hangUntil == nil else { return }
         let a = s.activity
         if a.act == .snub { s.tail = "flick"; s.tailUntil = s.time + 1.5; return }   // still cross with you
@@ -771,7 +859,7 @@ extension Brain {
 
     /// You're back. After a long absence it turns its back on you for a minute ("where were you"), then forgives you;
     /// otherwise it may come over to say hello, tail up.
-    mutating func catWelcome(_ env: Environment) {
+    public mutating func welcomeBack(env: Environment) {
         s.greetBoostUntil = s.time + 180
         guard s.flight == nil, s.hangUntil == nil, ![.eat, .drink, .react].contains(s.activity.act) else { return }
         if s.activity.act == .sleep && s.needs.tiredness > 0.55 { return }
@@ -785,6 +873,17 @@ extension Brain {
     }
 
     /// App relaunch: it's on its tree, asleep; after a long time away it'll snub you when you're back.
+    public mutating func resume(afterOffline secs: Double) { driftNeeds(secs); catResume(secs) }
+
+    public mutating func debugStart(_ act: Act, target: String?, env: Environment) {
+        calm = env.reduceMotion
+        s.attention = nil
+        if act == .eat { s.needs.hunger = max(s.needs.hunger, 0.7) }
+        if act == .drink { s.needs.thirst = max(s.needs.thirst, 0.7) }
+        if act == .sleep { s.needs.tiredness = max(s.needs.tiredness, 0.6) }
+        finish(); start(act, target: target, env)
+    }
+
     mutating func catResume(_ secs: Double) {
         s.flight = nil; s.route = nil; s.goalX = nil; s.hangUntil = nil; s.carrying = nil; s.toss = nil; s.prey = nil
         for i in s.objects.indices { s.objects[i].y = nil; s.objects[i].vx = nil }
@@ -793,7 +892,7 @@ extension Brain {
         if secs > 12 * 3600 { s.snubPending = true }
     }
 
-    var catPose: Pose {
+    public var pose: Pose {
         let a = s.activity
         var p = Pose(x: s.x, facing: s.facing, anim: .stand, carrying: s.carrying, emote: s.emote, twitch: s.time < s.twitchUntil)
         p.y = s.y; p.act = a.act; p.attention = s.attention
@@ -874,7 +973,7 @@ extension Brain {
 
     /// Debug menu: put the cat on a window top now (the lowest one it may stand on), to try dragging and closing it.
     public mutating func debugCatOnWindow(env: Environment) {
-        guard isCat, let (w, xs) = perchableWindows(env).max(by: { $0.win.box.y < $1.win.box.y }) else { return }
+        guard let (w, xs) = perchableWindows(env).max(by: { $0.win.box.y < $1.win.box.y }) else { return }
         finish(); s.flight = nil; s.route = nil; s.hangUntil = nil
         s.perch = "w:\(w.id)"; s.x = xs[xs.count / 2]; s.perchDX = s.x - w.box.x; s.y = w.box.y
         s.activity = Activity(act: .climb, target: nil, destX: nil, remaining: 60, started: s.time)
@@ -882,10 +981,9 @@ extension Brain {
 
     /// Debug menu: the box turns up now (big, small or tipped), and the cat goes to investigate.
     public mutating func debugBox(_ style: CatBox.Style, env: Environment) {
-        guard isCat else { return }
         s.nextBoxAt = s.time; s.box = nil
         updateBoxAndToys(0, env)
         s.box?.style = style
-        finish(); catStart(.box, target: "box", env)
+        finish(); start(.box, target: "box", env)
     }
 }

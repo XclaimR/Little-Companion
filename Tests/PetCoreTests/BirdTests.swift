@@ -10,8 +10,8 @@ private func env(_ wins: [Win], closed: Bool = false, busy: Bool = false) -> Env
 private let editor = Win(id: 1, box: Box(x: 200, y: 300, w: 600, h: 400))
 
 /// A bird sitting on the editor's top edge, 300 pt along.
-private func perchedBird(seed: UInt64 = 7) -> Brain {
-    var b = Brain(seed: seed, species: .bird)
+private func perchedBird(seed: UInt64 = 7) -> BirdBrain {
+    var b = BirdBrain(seed: seed, species: .bird)
     b.s.objects = birdHome(maxX: 1400)
     b.s.perch = "w:1"; b.s.perchDX = 300; b.s.x = 500; b.s.y = 300
     b.s.activity = Activity(act: .idle, target: nil, destX: nil, remaining: 600, started: 0)
@@ -94,7 +94,7 @@ private func perchedBird(seed: UInt64 = 7) -> Brain {
 }
 
 @Test func goesIntoItsBirdhouseWhenTheMacIsBusy() {
-    var b = Brain(seed: 3, species: .bird)
+    var b = BirdBrain(seed: 3, species: .bird)
     b.s.objects = birdHome(maxX: 1400)
     b.s.x = 300; b.s.perch = "floor"
     for _ in 0..<300 { b.update(dt: 0.1, env: env([], busy: true)) }
@@ -110,14 +110,23 @@ func aBirdsDayHoldsInvariants(seed: UInt64) {
 @Test func aBirdRoundTripsThroughJSON() throws {
     var b = perchedBird()
     b.s.flight = Flight(kind: .fly, x0: 1, y0: 2, x1: 3, y1: 4, vx: 5, vy: 6, start: 7, len: 8, to: "b1", dx: nil)
-    let back = try JSONDecoder().decode(DogState.self, from: JSONEncoder().encode(b.s))
+    let back = try JSONDecoder().decode(BirdState.self, from: JSONEncoder().encode(b.s))
     #expect(back == b.s && back.species == .bird)
+}
+
+/// Saves written before the engines were split carry every species' fields in one flat file: a bird's still loads.
+@Test func aBirdSavedBeforeTheSplitStillLoads() throws {
+    let b = perchedBird()
+    var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(b.s)) as! [String: Any]
+    json["sleepPos"] = "curl"; json["wagUntil"] = 12.5; json["pendingCarry"] = "ball"   // a dog's fields, as the old shared state wrote them
+    let back = try JSONDecoder().decode(BirdState.self, from: JSONSerialization.data(withJSONObject: json))
+    #expect(back == b.s)
 }
 
 // MARK: - Owls
 
-private func owl(seed: UInt64 = 5) -> Brain {
-    var b = Brain(seed: seed, species: .owl)
+private func owl(seed: UInt64 = 5) -> BirdBrain {
+    var b = BirdBrain(seed: seed, species: .owl)
     b.s.objects = owlHome(maxX: 1400)
     b.s.x = 600
     return b
@@ -202,7 +211,7 @@ func anOwlsDayHoldsInvariants(seed: UInt64) {
 }
 
 /// Carries `toy` about in its beak and drops it in mid-flight: returns (landings with it, dropped in the air, where it lies, followed by).
-private func carryAbout(_ b: inout Brain, _ toy: String, _ e: Environment) -> (landings: Int, midAir: Bool, bounced: Bool, lies: Double?, next: Act?) {
+private func carryAbout(_ b: inout BirdBrain, _ toy: String, _ e: Environment) -> (landings: Int, midAir: Bool, bounced: Bool, lies: Double?, next: Act?) {
     b.debugStart(.carry, target: toy, env: e)
     var landings = 0, midAir = false, bounced = false, wasFlying = false, lastY: Double? = nil, fell = false, tossed = false
     for _ in 0..<4000 {
@@ -226,7 +235,7 @@ private func carryAbout(_ b: inout Brain, _ toy: String, _ e: Environment) -> (l
     var o = owl()
     let r = carryAbout(&o, "mouse", at(23))
     #expect(r.landings >= 1 && r.midAir && !r.bounced && r.lies != nil && r.next == .hunt)   // the owl swoops after its mouse
-    var p = Brain(seed: 4, species: .bird)
+    var p = BirdBrain(seed: 4, species: .bird)
     p.s.objects = birdHome(maxX: 1400); p.s.x = 600; p.s.perch = "floor"
     let q = carryAbout(&p, "rattan", env([]))
     #expect(q.landings >= 1 && q.midAir && q.bounced && q.lies != nil)                       // the ball bounces
@@ -239,7 +248,7 @@ private func carryAbout(_ b: inout Brain, _ toy: String, _ e: Environment) -> (l
 }
 
 @Test func birdsGoOnJoyFlightsAcrossTheDesktopWithoutLandingAtTheTurns() {
-    var b = Brain(seed: 2, species: .bird)
+    var b = BirdBrain(seed: 2, species: .bird)
     b.s.objects = birdHome(maxX: 1400); b.s.x = 600; b.s.perch = "floor"
     let e = env([])
     b.debugStart(.zoomies, target: nil, env: e)   // a long one, as in the demo
@@ -267,17 +276,17 @@ private func carryAbout(_ b: inout Brain, _ toy: String, _ e: Environment) -> (l
 }
 
 @Test func joyFlightsOnlyWhenTheDesktopIsFairlyClear() {
-    var b = Brain(seed: 2, species: .bird)
+    var b = BirdBrain(seed: 2, species: .bird)
     b.s.objects = birdHome(maxX: 1400); b.s.x = 600; b.s.perch = "floor"
     b.s.needs = Needs(hunger: 0, thirst: 0, tiredness: 0, boredom: 1); b.s.personality.energy = 1
     let clear = env([editor]), busy = env([Win(id: 1, box: Box(x: 40, y: 60, w: 900, h: 700)), Win(id: 2, box: Box(x: 500, y: 100, w: 800, h: 650)), Win(id: 3, box: Box(x: 100, y: 300, w: 600, h: 400))])
-    #expect(b.birdCandidates(clear).contains { $0.act == .zoomies })
-    #expect(!b.birdCandidates(busy).contains { $0.act == .zoomies })   // three big windows over most of the screen: not now
+    #expect(b.candidates(clear).contains { $0.act == .zoomies })
+    #expect(!b.candidates(busy).contains { $0.act == .zoomies })   // three big windows over most of the screen: not now
 }
 
 @Test func preeningComesInBoutsAndOnlyCuriousBirdsStopToLookRound() {
     func looks(curiosity: Double) -> Int {
-        var b = Brain(seed: 6, species: .bird)
+        var b = BirdBrain(seed: 6, species: .bird)
         b.s.objects = birdHome(maxX: 1400); b.s.x = 600; b.s.perch = "floor"
         b.s.personality.curiosity = curiosity
         b.debugStart(.groom, target: nil, env: env([]))
@@ -297,7 +306,7 @@ private func carryAbout(_ b: inout Brain, _ toy: String, _ e: Environment) -> (l
     let busy = env([Win(id: 1, box: Box(x: 40, y: 60, w: 900, h: 700)), Win(id: 2, box: Box(x: 500, y: 100, w: 800, h: 650)), Win(id: 3, box: Box(x: 100, y: 300, w: 600, h: 400))])
     var shows = 0
     for seed in 1...60 as ClosedRange<UInt64> {
-        var b = Brain(seed: seed, species: .bird)
+        var b = BirdBrain(seed: seed, species: .bird)
         b.s.objects = birdHome(maxX: 1400); b.s.x = 600; b.s.perch = "floor"
         b.s.activity = Activity(act: .idle, target: nil, destX: nil, remaining: 600, started: 0); b.s.nextInterruptCheck = 1e9
         for _ in 0..<5 { b.update(dt: 0.1, env: busy) }

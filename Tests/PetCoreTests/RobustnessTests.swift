@@ -6,7 +6,7 @@ private let env = Environment(minX: 40, maxX: 1360, hour: 11, userIdle: 0, curso
 
 /// A save written before the optional fields existed (jumps, attention, sleep positions, falls, wags, clumsiness…) still loads.
 @Test func oldSaveStillLoads() throws {
-    var b = Brain(seed: 5)
+    var b = DogBrain(seed: 5)
     b.s.objects = defaultObjects(width: 1400)
     var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(b.s)) as! [String: Any]
     for k in ["jumpAt", "jumpLen", "jumpHeight", "attention", "attentionUntil", "attentionCooldown", "lastCursorX", "busyRetreat", "nextRoll",
@@ -15,13 +15,13 @@ private let env = Environment(minX: 40, maxX: 1360, hour: 11, userIdle: 0, curso
     var a = json["activity"] as! [String: Any]; for k in ["running", "front", "back", "phase"] { a[k] = nil }; json["activity"] = a
     let old = try JSONDecoder().decode(DogState.self, from: JSONSerialization.data(withJSONObject: json))
     #expect(old.personality.clumsy == 0.35)
-    var brain = Brain(state: old)
+    var brain = DogBrain(state: old)
     for _ in 0..<600 { brain.update(dt: 1, env: env) }   // and it carries on living
 }
 
 /// Back after a night away: needs drift toward neutral and it wakes in its favourite sleeping spot.
 @Test func resumeAfterANightAway() {
-    var b = Brain(seed: 8)
+    var b = DogBrain(seed: 8)
     b.s.objects = defaultObjects(width: 1400)
     b.s.needs = Needs(hunger: 0.9, thirst: 0.9, tiredness: 0.9, boredom: 0.9)
     b.s.learned["bed"] = 0.9
@@ -33,7 +33,7 @@ private let env = Environment(minX: 40, maxX: 1360, hour: 11, userIdle: 0, curso
 
 /// Catching up a delayed timer in one go lives the same seconds as ticking through them.
 @Test func catchUpMatchesTicking() {
-    var a = Brain(seed: 13), b = Brain(seed: 13)
+    var a = DogBrain(seed: 13), b = DogBrain(seed: 13)
     a.s.objects = defaultObjects(width: 1400); b.s.objects = a.s.objects
     a.advance(by: 40, env: env)
     for _ in 0..<40 { b.update(dt: 1, env: env) }
@@ -42,7 +42,7 @@ private let env = Environment(minX: 40, maxX: 1360, hour: 11, userIdle: 0, curso
 
 /// Coming back with the cursor far from the floor: a light dozer sits up facing you and wags; a deep sleeper lets you be.
 @Test func welcomeBackInPlace() {
-    var b = Brain(seed: 21)
+    var b = DogBrain(seed: 21)
     b.s.objects = defaultObjects(width: 1400)
     b.debugStart(.sleep, target: "bed", env: env)
     for _ in 0..<60 { b.update(dt: 1, env: env) }
@@ -50,7 +50,7 @@ private let env = Environment(minX: 40, maxX: 1360, hour: 11, userIdle: 0, curso
     b.welcomeBack(env: env)
     #expect(b.s.activity.act == .sit && b.pose.front && b.pose.wag)
 
-    var deep = Brain(seed: 21)
+    var deep = DogBrain(seed: 21)
     deep.s.objects = defaultObjects(width: 1400)
     deep.debugStart(.sleep, target: "bed", env: env)
     for _ in 0..<60 { deep.update(dt: 1, env: env) }
@@ -59,7 +59,7 @@ private let env = Environment(minX: 40, maxX: 1360, hour: 11, userIdle: 0, curso
     #expect(deep.s.activity.act == .sleep)
 
     // and the same happens on its own when you return after being away (idle → active)
-    var c = Brain(seed: 4)
+    var c = DogBrain(seed: 4)
     c.s.objects = defaultObjects(width: 1400)
     c.debugStart(.sit, target: nil, env: env)
     var away = env; away.userIdle = 900
@@ -72,7 +72,7 @@ private let env = Environment(minX: 40, maxX: 1360, hour: 11, userIdle: 0, curso
 @Test func reduceMotionIsCalm() {
     var calm = env; calm.reduceMotion = true
     for seed in 1...3 {
-        var b = Brain(seed: UInt64(seed))
+        var b = DogBrain(seed: UInt64(seed))
         b.s.objects = defaultObjects(width: 1400)
         b.s.personality.clumsiness = 0.95; b.s.personality.energy = 0.95; b.s.personality.playfulness = 0.95
         b.s.needs.boredom = 1; b.s.needs.tiredness = 0   // would be zoomies weather
@@ -101,7 +101,7 @@ private let env = Environment(minX: 40, maxX: 1360, hour: 11, userIdle: 0, curso
     let real = Store.dir
     defer { try? fm.removeItem(at: dir); Store.readOnly = []; Store.dir = real }
     Store.dir = dir
-    let state = Brain(seed: 1).s
+    let state = DogBrain(seed: 1).s
 
     try Data("not json".utf8).write(to: Store.url("bean"))
     #expect(Store.load("bean") == nil)

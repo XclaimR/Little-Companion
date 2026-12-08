@@ -6,12 +6,12 @@ import QuartzCore
 /// and its shadow in the birdhouse doorway. The bird stays on the desktop layer, behind every window, like the dogs.
 extension World {
     var pp: CGFloat { DogSprite.pointsPerPixel }
-    var treeX: CGFloat { CGFloat(brain.s.objects.first { $0.kind == .tree || $0.kind == .oak }?.x ?? Double(maxX)) }
+    var treeX: CGFloat { CGFloat(brain.objects.first { $0.kind == .tree || $0.kind == .oak }?.x ?? Double(maxX)) }
 
     /// Windows are polled ~15 times a second while it's on (or flying to) a window, once a second otherwise. No permission needed.
     func birdEnvironment(cursor c: CGPoint, idle: Double, hour: Double) -> Environment {
         let now = CACurrentMediaTime()
-        let s = brain.s
+        let s = brain
         let onWindow = s.perch?.hasPrefix("w:") == true || s.flight?.to.hasPrefix("w:") == true
         if now - windowsAt >= (onWindow ? 1.0 / 15 : 1) {
             windowsAt = now
@@ -32,9 +32,9 @@ extension World {
     }
 
     func birdInterval(_ p: Pose, else base: TimeInterval) -> TimeInterval {
-        if p.flight != nil || p.jump != nil || brain.s.toss != nil { return 1.0 / 30 }   // smooth flight, a falling toy
-        if brain.s.prey != nil { return 1.0 / 20 }                                      // a beetle or moth on the move
-        if p.wobble || [.swing, .bell, .splash].contains(p.act) || brain.s.perch?.hasPrefix("w:") == true { return 1.0 / 15 }   // riding a window that may move
+        if p.flight != nil || p.jump != nil || brain.toss != nil { return 1.0 / 30 }   // smooth flight, a falling toy
+        if brain.prey != nil { return 1.0 / 20 }                                      // a beetle or moth on the move
+        if p.wobble || [.swing, .bell, .splash].contains(p.act) || brain.perch?.hasPrefix("w:") == true { return 1.0 / 15 }   // riding a window that may move
         if p.anim == .walk || [.eat, .drink, .peck, .groom].contains(p.act) { return 1.0 / 10 }
         if p.inKennel { return 1.0 }
         return base
@@ -85,8 +85,8 @@ extension World {
     func renderBird(_ p: Pose) {
         let t = CACurrentMediaTime()
         let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let swinging = p.act == .swing && p.flight == nil && brain.s.perch == "swing"
-        let ringing = p.act == .bell && p.flight == nil && brain.s.perch == "bell"
+        let swinging = p.act == .swing && p.flight == nil && brain.perch == "swing"
+        let ringing = p.act == .bell && p.flight == nil && brain.perch == "bell"
         let swingA: CGFloat = swinging && !calm ? CGFloat(sin(t * 2.4) * 0.3) : 0
         var feetX = CGFloat(p.x), feetY = CGFloat(p.y ?? Double(floorY))
         let rope = 31 * pp   // pivot (under branch 0) to the seat
@@ -143,7 +143,7 @@ extension World {
             panel.contentView!.layer!.addSublayer(l); preyLayer = l
             return l
         }()
-        guard let prey = brain.s.prey, !prey.caught else { if !l.isHidden { l.isHidden = true }; return }
+        guard let prey = brain.prey, !prey.caught else { if !l.isHidden { l.isHidden = true }; return }
         if l.isHidden { l.isHidden = false }
         let art = prey.kind == .moth ? (Int(t * 10) % 2 == 0 ? "mothA" : "mothB") : (Int(t * 8) % 2 == 0 ? "beetleA" : "beetleB")
         let (img, size) = ObjectSprite.image(id: art, kind: art)
@@ -304,7 +304,7 @@ extension World {
 
     // MARK: - Debug menu
 
-    func testFlyToWindow() { brain.debugFlyToWindow(env: environment()); render() }
-    func testWindowClosed() { brain.debugWindowClosed(env: environment()); render() }
-    func testHunt() { brain.s.needs.hunger = max(brain.s.needs.hunger, 0.6); test(.hunt, nil) }   // a rustle in the floor: it eats
+    func testFlyToWindow() { let e = environment(); brain.withBird { $0.debugFlyToWindow(env: e) }; render() }
+    func testWindowClosed() { let e = environment(); brain.withBird { $0.debugWindowClosed(env: e) }; render() }
+    func testHunt() { brain.withBird { $0.s.needs.hunger = max($0.s.needs.hunger, 0.6) }; test(.hunt, nil) }   // a rustle in the floor: it eats
 }

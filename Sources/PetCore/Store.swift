@@ -4,7 +4,7 @@ import Foundation
 /// A save this build can't read is never overwritten: it's moved aside first, or (if that fails, or the save comes
 /// from a newer build) the dog is left read-only for this run and nothing is written over it.
 public enum Store {
-    public struct Saved: Codable { public var savedAt: Date; public var state: DogState }
+    public struct Saved<S: Codable & Sendable>: Codable, Sendable { public var savedAt: Date; public var state: S }
     private struct Peek: Codable { struct S: Codable { var version: Int? }; var state: S }
 
     nonisolated(unsafe) public internal(set) static var dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -15,7 +15,11 @@ public enum Store {
     /// Dogs whose save must not be written this run (saved by a newer build, or unreadable and couldn't be moved aside).
     nonisolated(unsafe) public static var readOnly: Set<String> = []
 
-    public static func load(_ dog: String) -> Saved? {
+    /// A dog's save (most callers and the tests).
+    public static func load(_ dog: String) -> Saved<DogState>? { load(dog, as: DogState.self) }
+
+    /// A pet's save, read as its species' state (each species' file has the layout its state type writes).
+    public static func load<S: Codable & Sendable>(_ dog: String, as: S.Type) -> Saved<S>? {
         let url = url(dog)
         guard let data = try? Data(contentsOf: url) else { return nil }
         if let v = (try? JSONDecoder().decode(Peek.self, from: data))?.state.version, v > DogState.currentVersion {
@@ -24,7 +28,7 @@ public enum Store {
             return nil
         }
         do {
-            return try JSONDecoder().decode(Saved.self, from: data)
+            return try JSONDecoder().decode(Saved<S>.self, from: data)
         } catch {
             // Never overwrite an unreadable dog: keep the file aside before a new one is adopted.
             let aside = url.deletingLastPathComponent().appendingPathComponent("state-\(dog).unreadable-\(Int(Date().timeIntervalSince1970)).json")
@@ -35,7 +39,7 @@ public enum Store {
         }
     }
 
-    public static func save(_ state: DogState, dog: String) {
+    public static func save<S: Codable & Sendable>(_ state: S, dog: String) {
         guard !readOnly.contains(dog) else { return }
         let url = url(dog)
         do {

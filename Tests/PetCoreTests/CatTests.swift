@@ -11,8 +11,8 @@ private func env(_ wins: [Win] = [], hour: Double = 11, cursor: (Double, Double)
 private let low = Win(id: 2, box: Box(x: 150, y: 710, w: 400, h: 120))
 private let tall = Win(id: 5, box: Box(x: 700, y: 200, w: 500, h: 300))
 
-private func cat(_ name: String = "miso", seed: UInt64 = 3) -> Brain {
-    var b = Brain(seed: seed, species: .cat)
+private func cat(_ name: String = "miso", seed: UInt64 = 3) -> CatBrain {
+    var b = CatBrain(seed: seed)
     b.s.objects = catHome(minX: 40, maxX: 1400)
     b.adoptCat(name)
     b.s.nextBoxAt = 1e12   // no box unless a test asks for one
@@ -23,7 +23,7 @@ private func cat(_ name: String = "miso", seed: UInt64 = 3) -> Brain {
 }
 
 /// A cat sitting on `w`'s top edge.
-private func onWindow(_ w: Win, _ name: String = "miso") -> Brain {
+private func onWindow(_ w: Win, _ name: String = "miso") -> CatBrain {
     var b = cat(name)
     b.s.perch = "w:\(w.id)"; b.s.perchDX = 250; b.s.x = w.box.x + 250; b.s.y = w.box.y
     return b
@@ -247,7 +247,7 @@ func aCatsDayHoldsInvariants(seed: UInt64) {
     b.debugBox(.tipped, env: env())
     for _ in 0..<50 { b.update(dt: 0.2, env: env([low])) }
     let data = try JSONEncoder().encode(b.s)
-    let back = try JSONDecoder().decode(DogState.self, from: data)
+    let back = try JSONDecoder().decode(CatState.self, from: data)
     #expect(back == b.s && back.species == .cat && back.name == "clover")
 }
 

@@ -19,7 +19,7 @@ import QuartzCore
     var screenFrame: NSRect, floorY: CGFloat, minX: CGFloat, maxX: CGFloat
     var screenW: CGFloat { screenFrame.width }
     var screenH: CGFloat { screenFrame.height }
-    var brain: Brain
+    var brain: Pet
     var last = CACurrentMediaTime()
     var spriteKey = "", dogOrigin = CGPoint(x: -1, y: -1), emoteText = "", dogTilt: CGFloat = 0
     var lastPose: Pose?, lastRect = CGRect.zero, frameIndex = 0
@@ -144,11 +144,11 @@ import QuartzCore
                 Timer.scheduledTimer(withTimeInterval: at, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.test(act, target) } }
             }
         } else if ProcessInfo.processInfo.environment["LC_DEMO"] != nil {   // scripted tour for testing
-            if let food = brain.s.objects.first(where: { $0.kind == .foodBowl }) { brain.s.x = food.x + 70 }   // start the tour by the bowls
+            if let food = brain.objects.first(where: { $0.kind == .foodBowl }) { brain.x = food.x + 70 }   // start the tour by the bowls
             let steps: [(TimeInterval, Act, String?)] = [(1, .eat, "food"), (16, .drink, "water"), (26, .sniff, "rope"), (33, .stretch, nil),
                                                          (38, .zoomies, nil), (49, .groom, nil), (63, .greet, nil), (69, .sit, nil), (77, .wander, nil), (85, .play, "ball"), (96, .carry, "rope")]
             for (at, tumble) in [(43.0, true), (46.5, false)] {   // mid-zoomies: one tumble, one trip
-                Timer.scheduledTimer(withTimeInterval: at, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.brain.debugFall(tumble: tumble) } }
+                Timer.scheduledTimer(withTimeInterval: at, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.brain.withDog { $0.debugFall(tumble: tumble) } } }
             }
             for (at, act, target) in steps {
                 Timer.scheduledTimer(withTimeInterval: at, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.test(act, target) } }
@@ -156,24 +156,27 @@ import QuartzCore
         }
     }
 
-    func save() { Store.save(brain.s, dog: DogSprite.dog) }
+    func save() { brain.save(DogSprite.dog) }
 
     /// A dog's saved life, or a newly adopted one (new hidden personality) living in the same home. The home is tidied either way.
-    static func loadBrain(_ dog: String, home: [PetObject]?, minX: Double, maxX: Double) -> Brain {
-        var b: Brain
-        if let saved = Store.load(dog) {
-            b = Brain(state: saved.state)
+    static func loadBrain(_ dog: String, home: [PetObject]?, minX: Double, maxX: Double) -> Pet {
+        let species: Species = DogSprite.isOwl ? .owl : DogSprite.isBird ? .bird : .dog
+        var b: Pet
+        if let saved = Pet.load(dog, species: species) {
+            b = saved.pet
             b.resume(afterOffline: Date().timeIntervalSince(saved.savedAt))
         } else if DogSprite.isBird {   // a new bird arrives at its own tree (an owl at its oak)
-            b = Brain(seed: UInt64.random(in: 1...UInt64.max), species: DogSprite.isOwl ? .owl : .bird)
-            b.s.objects = DogSprite.isOwl ? owlHome(maxX: maxX) : birdHome(maxX: maxX)
-            b.s.x = maxX - 160
+            b = Pet(seed: UInt64.random(in: 1...UInt64.max), species: species)
+            b.objects = DogSprite.isOwl ? owlHome(maxX: maxX) : birdHome(maxX: maxX)
+            b.x = maxX - 160
         } else {
-            b = Brain(seed: UInt64.random(in: 1...UInt64.max))
-            b.s.objects = home ?? defaultObjects(width: maxX + 40)
-            b.s.x = minX + 120
+            b = Pet(seed: UInt64.random(in: 1...UInt64.max), species: .dog)
+            b.objects = home ?? defaultObjects(width: maxX + 40)
+            b.x = minX + 120
         }
-        tidy(&b.s.objects, minX: minX, maxX: maxX)
+        var objects = b.objects
+        tidy(&objects, minX: minX, maxX: maxX)
+        b.objects = objects
         return b
     }
 
@@ -189,7 +192,7 @@ import QuartzCore
         guard dog != DogSprite.dog else { return }
         save()
         let wasBird = DogSprite.isBird, wasOwl = DogSprite.isOwl
-        let home = brain.s.objects
+        let home = brain.objects
         DogSprite.dog = dog
         UserDefaults.standard.set(dog, forKey: "dog")
         brain = Self.loadBrain(dog, home: wasBird == DogSprite.isBird && wasOwl == DogSprite.isOwl ? home : nil, minX: Double(minX), maxX: Double(maxX))   // a new dog moves into the old dog's home
@@ -230,14 +233,16 @@ import QuartzCore
         let g = Self.geometry(screen)
         if g.frame.width != screenW, screenW > 0 {   // keep everything in proportion across a resolution change
             let k = Double(g.frame.width / screenW)
-            for i in brain.s.objects.indices { brain.s.objects[i].x *= k }
-            brain.s.x *= k
+            brain.objects = brain.objects.map { var o = $0; o.x *= k; return o }
+            brain.x *= k
         }
         screenFrame = g.frame; floorY = g.floor; minX = g.minX; maxX = g.maxX
         panel.setFrame(g.frame, display: false)
         panel.contentView?.frame = NSRect(origin: .zero, size: g.frame.size)
-        Self.tidy(&brain.s.objects, minX: Double(minX), maxX: Double(maxX))
-        brain.s.x = min(max(brain.s.x, Double(minX)), Double(maxX))
+        var objects = brain.objects
+        Self.tidy(&objects, minX: Double(minX), maxX: Double(maxX))
+        brain.objects = objects
+        brain.x = min(max(brain.x, Double(minX)), Double(maxX))
         dogOrigin = CGPoint(x: -1, y: -1)
         render()
     }
@@ -260,7 +265,7 @@ import QuartzCore
     }
 
     func logChanges() {
-        let s = brain.s, a = s.activity, p = brain.pose
+        let s = brain, a = s.activity, p = brain.pose
         var line = [String]()
         if a.started != logged.started {
             logged.started = a.started
@@ -289,7 +294,7 @@ import QuartzCore
     /// Debug menu: get it running, then trip it up.
     func testFall(tumble: Bool) {
         test(.zoomies)
-        Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.brain.debugFall(tumble: tumble) } }
+        Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.brain.withDog { $0.debugFall(tumble: tumble) } } }
     }
 
     /// The cursor in this screen's top-left coordinates (NSEvent gives global, bottom-left coordinates).
@@ -360,7 +365,7 @@ import QuartzCore
         default: 0.2 // brain at 5 Hz; nothing redraws unless something changed
         }
         if p.wag || p.groom != nil { interval = 1.0 / 14 }   // two-frame loops at their own pace, without dropped frames
-        if brain.s.jumpAt != nil { interval = 1.0 / 30 }    // smooth arc
+        if brain.jumpAt != nil { interval = 1.0 / 30 }    // smooth arc
         if now < blinkUntil { interval = min(interval, blinkUntil - now + 0.01) }
         if p.hidden { interval = 1.0 }                      // inside the kennel: nothing to draw
         if DogSprite.isBird { interval = birdInterval(p, else: interval) }
@@ -471,7 +476,7 @@ import QuartzCore
             let c = CGPoint(x: dogLayer.bounds.midX, y: dogLayer.bounds.midY)   // about the middle, not the anchor corner
             dogLayer.setAffineTransform(CGAffineTransform(translationX: c.x, y: c.y).rotated(by: tilt).translatedBy(x: -c.x, y: -c.y))
         }
-        let kennelX = brain.s.objects.first { $0.kind == .kennel }.map { CGFloat($0.x) }
+        let kennelX = brain.objects.first { $0.kind == .kennel }.map { CGFloat($0.x) }
         let shadow = p.inKennel && kennelX.map { CGFloat(p.x) < $0 + Self.shadowEdge } == true
         let key = "\(index)\(p.facing)" + (shadow ? "s" : "")
         if key != spriteKey {
@@ -499,12 +504,12 @@ import QuartzCore
 
     func renderObjects(_ p: Pose, dog: CGRect) {
         let root = panel.contentView!.layer!
-        let ids = Set(brain.s.objects.map(\.id))
+        let ids = Set(brain.objects.map(\.id))
         for (id, l) in objectLayers where !ids.contains(id) { l.removeFromSuperlayer(); objectLayers[id] = nil }
         let mouthRow: CGFloat = frameIndex == DogSprite.Frame.shakeA.rawValue ? 13 : frameIndex == DogSprite.Frame.shakeB.rawValue ? 21 : 17
         let food = brain.foodLeft
         let lapping = p.anim == .drink && Int(CACurrentMediaTime() * 3 * p.pace) % 2 == 0
-        for o in brain.s.objects {
+        for o in brain.objects {
             // the bowls show what's going on: food going down as it eats (refilled a little later), ripples as it drinks
             let art = o.kind == .foodBowl ? (food > 0.66 ? "foodBowl" : food > 0.2 ? "foodBowlHalf" : "foodBowlEmpty")
                     : o.kind == .waterBowl && lapping ? "waterBowlRipple"
@@ -525,7 +530,7 @@ import QuartzCore
             if l.isHidden != baked { l.isHidden = baked }
             let beak = dog.minY + (DogSprite.isOwl ? 17 : 15) * DogSprite.pointsPerPixel + size.height * 0.5   // a bird carries its toy in its beak
             var bottom = held ? (DogSprite.isBird ? beak : dog.minY + mouthRow * DogSprite.pointsPerPixel) : floorY // carried toys ride in its mouth
-            if let t = brain.s.toss, t.id == o.id { bottom = CGFloat(t.y(brain.s.time - t.at, floorY: Double(floorY))) + size.height * 0.5 }   // flung: falling
+            if let t = brain.toss, t.id == o.id { bottom = CGFloat(t.y(brain.time - t.at, floorY: Double(floorY))) + size.height * 0.5 }   // flung: falling
             let sink: CGFloat = o.kind == .kennel ? DogSprite.footRows * DogSprite.pointsPerPixel : 0   // kennel walls reach the dog's lowest outline row
             let ahead: CGFloat = held && DogSprite.isBird ? CGFloat(p.facing) * (DogSprite.isOwl ? 5 : 9) * DogSprite.pointsPerPixel : 0   // at the tip of its beak
             let pos = CGPoint(x: (CGFloat(o.x) + ahead - size.width / 2).rounded(), y: (screenH - bottom - sink).rounded())
@@ -640,7 +645,7 @@ import QuartzCore
     }
 
     func drawDebug() {
-        let s = brain.s, a = s.activity, n = s.needs, p = s.personality
+        let s = brain, a = s.activity, n = s.needs, p = s.personality
         let prefs = s.objects.map { String(format: "%@ %+.2f", $0.id, brain.pref($0)) }.joined(separator: "  ")
         debugLayer.string = """
          \(a.act.rawValue)\(a.target.map { " → " + $0 } ?? "")\(a.destX != nil ? " (walking)" : String(format: " %.0fs left", a.remaining))

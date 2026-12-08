@@ -34,7 +34,7 @@ public struct SimReport: Sendable {
 /// Checks the invariants that "leave it alone for hours and nothing goes wrong" depends on.
 public func simulate(seed: UInt64, hours: Double = 24, dt: Double = 0.2) -> SimReport {
     let width = 1400.0
-    var brain = Brain(seed: seed)
+    var brain = DogBrain(seed: seed)
     for o in defaultObjects(width: width) { brain.s.objects.append(o) }
     var world = SplitMix(seed: seed ^ 0x5EED)
     var r = SimReport(seed: seed, hours: hours, personality: brain.s.personality)
@@ -138,7 +138,7 @@ public func simulate(seed: UInt64, hours: Double = 24, dt: Double = 0.2) -> SimR
 /// the day, the same workday pattern and busy spells as the dogs. Checks the invariants a bird's life depends on.
 public func simulateBird(seed: UInt64, hours: Double = 24, dt: Double = 0.2, species: Species = .bird) -> SimReport {
     let width = 1440.0, topY = 25.0, floorY = 830.0
-    var brain = Brain(seed: seed, species: species)
+    var brain = BirdBrain(seed: seed, species: species)
     brain.s.objects = species == .owl ? owlHome(maxX: width - 40) : birdHome(maxX: width - 40)
     var dayAsleep = 0.0, dayTotal = 0.0, nightAwake = 0.0, nightTotal = 0.0
     brain.s.x = 400
@@ -247,7 +247,7 @@ public func simulateBird(seed: UInt64, hours: Double = 24, dt: Double = 0.2, spe
 /// Checks what "leave it alone for hours and nothing goes wrong" needs, and that it only leaps as far as a cat can.
 public func simulateCat(seed: UInt64, name: String = "miso", hours: Double = 24, dt: Double = 0.2, reduceMotion: Bool = false) -> SimReport {
     let width = 1440.0, topY = 25.0, floorY = 830.0
-    var brain = Brain(seed: seed, species: .cat)
+    var brain = CatBrain(seed: seed)
     brain.s.objects = catHome(minX: 40, maxX: width - 40)
     brain.adoptCat(name)
     brain.s.x = 500
@@ -299,8 +299,8 @@ public func simulateCat(seed: UInt64, name: String = "miso", hours: Double = 24,
             if f.kind == .fly {
                 r.jumps += 1
                 let rise = f.y0 - f.y1
-                if rise > Brain.catUp + 0.5 { r.failures.append("leapt \(Int(rise)) pt up at t=\(Int(t))s") }
-                if -rise > Brain.catDrop + 0.5 { r.failures.append("jumped \(Int(-rise)) pt down at t=\(Int(t))s") }
+                if rise > CatBrain.catUp + 0.5 { r.failures.append("leapt \(Int(rise)) pt up at t=\(Int(t))s") }
+                if -rise > CatBrain.catDrop + 0.5 { r.failures.append("jumped \(Int(-rise)) pt down at t=\(Int(t))s") }
                 if reduceMotion { r.failures.append("leapt under Reduce Motion at t=\(Int(t))s") }
             }
         }

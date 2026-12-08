@@ -1,0 +1,86 @@
+import Foundation
+
+/// The pet on your desktop, whichever species: what the app talks to. Each species runs on its own engine.
+public struct Pet: Sendable {
+    // Exactly one is set. Separate stored engines (not an enum) so every update mutates in place: no copy of the
+    // pet's memory and home on each tick.
+    public private(set) var dog: DogBrain?, bird: BirdBrain?, cat: CatBrain?
+
+    /// A newly adopted pet (a new hidden personality).
+    public init(seed: UInt64, species: Species) {
+        switch species {
+        case .dog: dog = DogBrain(seed: seed)
+        case .bird, .owl: bird = BirdBrain(seed: seed, species: species)
+        case .cat: cat = CatBrain(seed: seed)
+        }
+    }
+    init(dog: DogBrain? = nil, bird: BirdBrain? = nil, cat: CatBrain? = nil) { self.dog = dog; self.bird = bird; self.cat = cat }
+
+    /// `id`'s saved life, read as its species' state.
+    public static func load(_ id: String, species: Species) -> (pet: Pet, savedAt: Date)? {
+        switch species {
+        case .dog: Store.load(id, as: DogState.self).map { (Pet(dog: DogBrain(state: $0.state)), $0.savedAt) }
+        case .bird, .owl: Store.load(id, as: BirdState.self).map { (Pet(bird: BirdBrain(state: $0.state)), $0.savedAt) }
+        case .cat: Store.load(id, as: CatState.self).map { (Pet(cat: CatBrain(state: $0.state)), $0.savedAt) }
+        }
+    }
+
+    public func save(_ id: String) {
+        if let d = dog { Store.save(d.s, dog: id) } else if let b = bird { Store.save(b.s, dog: id) } else if let c = cat { Store.save(c.s, dog: id) }
+    }
+
+    /// For the debug overlay's reads only (it boxes a copy: never on the per-frame path, never mutated through).
+    var engine: any PetBrain { dog ?? bird ?? cat! as any PetBrain }
+
+    public mutating func update(dt: Double, env: Environment) {
+        if dog != nil { dog!.update(dt: dt, env: env) } else if bird != nil { bird!.update(dt: dt, env: env) } else { cat!.update(dt: dt, env: env) }
+    }
+    public mutating func advance(by gap: Double, env: Environment) {
+        if dog != nil { dog!.advance(by: gap, env: env) } else if bird != nil { bird!.advance(by: gap, env: env) } else { cat!.advance(by: gap, env: env) }
+    }
+    public mutating func poke(env: Environment) {
+        if dog != nil { dog!.poke(env: env) } else if bird != nil { bird!.poke(env: env) } else { cat!.poke(env: env) }
+    }
+    public mutating func welcomeBack(env: Environment) {
+        if dog != nil { dog!.welcomeBack(env: env) } else if bird != nil { bird!.welcomeBack(env: env) } else { cat!.welcomeBack(env: env) }
+    }
+    public mutating func resume(afterOffline secs: Double) {
+        if dog != nil { dog!.resume(afterOffline: secs) } else if bird != nil { bird!.resume(afterOffline: secs) } else { cat!.resume(afterOffline: secs) }
+    }
+    /// Testing hook: start an act right now (e.g. "play" with "ball").
+    public mutating func debugStart(_ act: Act, target: String?, env: Environment) {
+        if dog != nil { dog!.debugStart(act, target: target, env: env) } else if bird != nil { bird!.debugStart(act, target: target, env: env) } else { cat!.debugStart(act, target: target, env: env) }
+    }
+
+    public var pose: Pose { dog?.pose ?? bird?.pose ?? cat!.pose }
+    public var lastScores: [String] { engine.lastScores }
+    public var foodLeft: Double { dog?.foodLeft ?? bird?.foodLeft ?? cat!.foodLeft }   // read each frame: no boxed copy
+    public func pref(_ o: PetObject) -> Double { engine.pref(o) }
+
+    // What every species has, for the app's rendering and debug overlay.
+    public var objects: [PetObject] {
+        get { dog?.s.objects ?? bird?.s.objects ?? cat!.s.objects }
+        set { if dog != nil { dog!.s.objects = newValue } else if bird != nil { bird!.s.objects = newValue } else { cat!.s.objects = newValue } }
+    }
+    public var x: Double {
+        get { dog?.s.x ?? bird?.s.x ?? cat!.s.x }
+        set { if dog != nil { dog!.s.x = newValue } else if bird != nil { bird!.s.x = newValue } else { cat!.s.x = newValue } }
+    }
+    public var activity: Activity { dog?.s.activity ?? bird?.s.activity ?? cat!.s.activity }
+    public var needs: Needs { dog?.s.needs ?? bird?.s.needs ?? cat!.s.needs }
+    public var personality: Personality { dog?.s.personality ?? bird?.s.personality ?? cat!.s.personality }
+    public var time: Double { dog?.s.time ?? bird?.s.time ?? cat!.s.time }
+    public var jumpAt: Double? { dog != nil ? dog!.s.jumpAt : bird != nil ? bird!.s.jumpAt : cat!.s.jumpAt }
+    public var attention: Attention? { dog != nil ? dog!.s.attention : bird != nil ? bird!.s.attention : cat!.s.attention }
+
+    // Getting about the desktop (birds, owls and cats).
+    public var perch: String? { bird?.s.perch ?? cat?.s.perch }
+    public var flight: Flight? { bird?.s.flight ?? cat?.s.flight }
+    public var toss: Toss? { bird?.s.toss ?? cat?.s.toss }
+    public var prey: Prey? { bird?.s.prey ?? cat?.s.prey }
+
+    // A species' own engine, for what only it has (its debug hooks, a cat's box).
+    public mutating func withDog(_ f: (inout DogBrain) -> Void) { if dog != nil { f(&dog!) } }
+    public mutating func withBird(_ f: (inout BirdBrain) -> Void) { if bird != nil { f(&bird!) } }
+    public mutating func withCat(_ f: (inout CatBrain) -> Void) { if cat != nil { f(&cat!) } }
+}
