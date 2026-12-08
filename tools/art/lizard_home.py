@@ -3,7 +3,7 @@
 # wall branch, water droplets, cricket (2 frames), moth (2 frames), mealworm dish, Rumble's "to-KAY!" bubble.
 # Every colour is one the Pixelwright palette already has (kennel, plant, bowls, cat home).
 # python3 lizard_home.py tools/art -> build/lizard_home.png (the objects on one transparent sheet, 1x)
-#                                   + build/lizard_home_contact.png (4x, with mock-ups of a lizard on the rock, in the hide, on the branch)
+#                                   + build/lizard_home_contact.png (4x, with mock-ups of the perch, rock, lamp, hides and bromeliad)
 import math, os, sys
 sys.path.insert(0, __file__.rsplit('/', 1)[0] or '.')
 from cat_sheet import save_png, hsh
@@ -18,7 +18,7 @@ PAL = {
     'z': '#6B5A44', 't': '#E2CDB0',                                                                  # moth body, wing light
     '1': '#6B5A44', '2': '#C9B48E',                                                                  # rock dark stone, lichen
     '3': '#24222A', '4': '#33303A', '5': '#4C4856',                                                  # basking dome (black enamel)
-    '7': '#D6C7AE', '8': '#C9B48E',                                                                  # driftwood (and e, m)
+    '7': '#CFC9C0', '8': '#B5A898', '6': '#6A5F68',                                                  # driftwood: silvery grey (grain m)
     '9': '#D24B4B', '@': '#E05A4F',                                                                  # bromeliad bloom
     'b': '#4A2418', 'u': '#F2B39A', 'U': '#D9774F', 'S': '#B05A38', 'M': '#D9B98A', 'e': '#A8875A', 'T': '#1D1922',   # dish, worms, ink
 }
@@ -164,7 +164,7 @@ def basking_lamp(on):
     """A reptile basking lamp: a deep black dome with vent slots, clipped by a spring clamp under a branch,
     an amber basking bulb in its mouth and a cable looping off. Warm rays fall from it when it's on."""
     c = Canvas(22, 30)
-    c.rect(7, 0, 13, 1, '4'); c.rect(9, 2, 11, 4, '3'); c.put(14, 1, 'n'); c.put(15, 2, 'n')    # clamp jaws + spring lever
+    c.rect(8, 0, 12, 1, '4'); c.rect(9, 2, 11, 4, '3')                                           # the clamp bracket round the limb, and its stem
     c.rect(9, 5, 11, 6, '5')                                                                      # socket neck
     c.poly([(8, 7), (13, 7), (18, 12), (20, 17), (1, 17), (3, 12)], '4')                          # the bell
     for y in range(7, 18):
@@ -178,7 +178,6 @@ def basking_lamp(on):
     c.ell(10.5, 18.5, 3.2, 2.4, 'Y' if on else 'f')                                              # bulb
     c.put(10, 18, 'W' if on else 'F'); c.put(11, 18, 'W' if on else 'f')
     if not on: c.put(10, 19, 'n')
-    c.tube([(13, 1), (17, 3), (20, 2), (21, 0)], .5, .5, 'T')                                    # cable
     c.outline('T')
     if on:
         for i, (x, y) in enumerate([(5, 23), (4, 26), (10, 23), (10, 26), (16, 23), (17, 26), (7, 28), (14, 28)]):
@@ -204,27 +203,23 @@ def driftwood():
                 up = c.g[y - 1][x] if y else '.'; lf = c.g[y][x - 1] if x else '.'
                 rt = c.g[y][x + 1] if x + 1 < 70 else '.'; dn = c.g[y + 1][x] if y + 1 < 72 else '.'
                 if up == '.' or lf == '.': c.g[y][x] = '7'
-                elif rt == '.' or dn == '.': c.g[y][x] = 'm'
-                elif hsh(x // 3, y) % 5 == 0: c.g[y][x] = 'e'                                     # weathered grain
+                elif rt == '.' or dn == '.': c.g[y][x] = '6'
+                elif hsh(x // 3, y) % 5 == 0: c.g[y][x] = 'm'                                     # weathered grain
     for x, y in ((14, 52), (15, 53), (25, 30), (11, 20), (48, 15)): c.put(x, y, '1')             # knots
     c.outline('O')
     return c.rows()
 
 def cork_tube():
-    """A hollow cork-bark tube leaning up at an angle: rough ridged bark, the open top end dark inside, for a gecko to sleep in off the ground."""
-    c = Canvas(30, 40)
-    a, b = (8, 37), (21, 8); r = 5.6
-    ax, ay = b[0] - a[0], b[1] - a[1]; L = math.hypot(ax, ay); ux, uy = ax / L, ay / L
-    for y in range(40):
-        for x in range(30):
-            t = ((x - a[0]) * ux + (y - a[1]) * uy); p = (x - a[0]) * -uy + (y - a[1]) * ux
-            if -1 <= t <= L and abs(p) <= r:
-                k = 'j'
-                if p < -r + 1.6: k = 'J'                                                            # lit side
-                elif p > r - 1.8: k = 'k'
-                if hsh(int(t // 2), int(p + 9)) % 4 == 0: k = 'i' if k != 'J' else 'j'            # ridges
-                c.g[y][x] = k
-    c.ell(b[0] + .3, b[1], 4.6, 3.2, 'J'); c.ell(b[0] + .3, b[1] + .2, 3.2, 2.0, 'D')             # the open end
+    """A hollow cork-bark tube lying in the grass, its round mouth toward you at the left end: rough ridged bark, dark inside."""
+    c = Canvas(36, 16)
+    c.ell(18, 8.5, 17, 7.2, 'j')
+    for y in range(16):
+        for x in range(36):
+            if c.g[y][x] == 'j':
+                if y < 4: c.g[y][x] = 'J'                                                         # lit top
+                elif y > 12: c.g[y][x] = 'k'
+                if hsh(x // 2, y) % 4 == 0: c.g[y][x] = 'i' if y > 4 else 'j'                    # ridges along the bark
+    c.ell(6.5, 8.5, 4.6, 6.6, 'J'); c.ell(6.5, 8.8, 3.4, 5.3, 'D')                               # the mouth
     c.outline('x')
     return c.rows()
 
@@ -242,7 +237,7 @@ def bromeliad():
         col = 'v' if i < 2 or i > 5 else 'g'
         c.tube([p0, p1, p2], 2.4, .5, col)
         c.tube([p0, p1, p2], .4, .3, 'G' if col == 'g' else 'g')                                 # the lit midrib
-    c.ell(23, 31.5, 4.5, 1.4, 'c'); c.put(21, 31, 'C'); c.put(22, 31, 'C')                       # the water cup
+    c.ell(23, 31.5, 4.0, 1.3, 'v'); c.put(21, 31, 'c'); c.put(22, 31, 'C')                       # the water cup: dark, one glint
     c.outline('P')
     return c.rows()
 
@@ -294,7 +289,7 @@ def mockups():
     rum = [[c if x >= 26 else None for x, c in enumerate(row)] for row in L.frame('rumble', 'side_peek')]
     stamp(g, rum, rx + 18 - 26 + 2, GY - 46)                                                    # his head out of the crevice
     stamp(g, hexed(o['bubble']), rx + 46, GY - 52)
-    stamp(g, hexed(o['cork']), 126, GY - 39)
+    stamp(g, hexed(o['cork']), 120, GY - 16)
     stamp(g, hexed(o['bromeliad']), 156, GY - 39)
     stamp(g, L.frame('disco', 'side_stand'), 160, GY - 39 + 20 - 45)                             # perched on a leaf
     stamp(g, hexed(o['log']), 200, GY - 15)
