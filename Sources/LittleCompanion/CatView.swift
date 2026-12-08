@@ -6,7 +6,6 @@ import QuartzCore
 /// its bowls and toys. Idle loops (a tail curl, a slow blink) play in short bouts: every change on screen costs the window server, so most of the time nothing moves.
 extension World {
     var catTreeX: CGFloat { CGFloat(brain.objects.first { $0.kind == .catTree }?.x ?? Double(minX)) }
-    var catName: String { DogSprite.dog.prefix(1).uppercased() + DogSprite.dog.dropFirst() }
 
     func catInterval(_ p: Pose, else base: TimeInterval) -> TimeInterval {
         if p.jump != nil || brain.flight != nil || brain.toss != nil || p.landed != nil { return 1.0 / 30 }   // leaps, falls, a toy knocked off

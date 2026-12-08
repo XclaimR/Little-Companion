@@ -506,7 +506,8 @@ public struct CatBrain: PetBrain {
         case .scratch: s.facing = -1
         case .kennel: a.kennel = .inside
         case .play where a.target == "wand": s.facing = 1
-        case .sit where a.target == "you", .greet, .knead where a.target == "you":
+        case .greet,
+             .sit where a.target == "you", .knead where a.target == "you":
             if let cx = env.cursorX { s.facing = cx >= s.x ? 1 : -1 }
             a.front = a.act != .knead
             if (s.bond ?? 0) > 0.4 || a.act == .greet { s.purrUntil = s.time + a.remaining }

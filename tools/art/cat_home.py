@@ -1,6 +1,6 @@
-# The cats' home objects (mock-ups, design step 1): cat tree, cardboard box (back + front layers so a cat sits inside),
+# The cats' home objects: cat tree (its cubby front, the feather wand swinging), small dishes,
 # toys (yarn ball + trail, feather wand, crinkle ball), the bug they hunt and a landing dust puff.
-# python3 cat_home.py tools/art -> build/cat_tree_mock.png, cat_box_mock.png, cat_toys_mock.png, cat_windows_mock.png
+# python3 cat_home.py tools/art -> build/cat_tree_mock.png, cat_toys_mock.png, cat_windows_mock.png
 import os, sys
 sys.path.insert(0, __file__.rsplit('/', 1)[0] or '.')
 import cat_sheet as cs
@@ -101,16 +101,10 @@ BOWL_KEYS = {'food': dict(k='foodBowl-k', b='foodBowl-b', O='foodBowl-o', R='foo
 def token(k): return f"cat-home-{k.lower()}{'2' if k.isupper() else ''}"   # PAL letter -> palette.json / Pixelwright token
 
 def grids():
-    """For the objects atlas (kennel.py): the cat tree and its cubby front, the wand swinging, the boxes (back + front
-    layers), the toys, the butterfly, the landing puff and the small dishes. Letters map to tokens via KEYS."""
-    bb, bf, _ = box(); sb, sf, _ = box(22, 10)
-    tb = tipped_box()
-    tip_front = Grid(tb.w, tb.h)                                 # the tipped box's side panel alone, drawn over the cat inside
-    for y in range(tb.h):
-        for x in range(tb.w - 16): tip_front.g[y][x] = tb.g[y][x]
+    """For the objects atlas (kennel.py): the cat tree and its cubby front, the wand swinging, the toys, the butterfly,
+    the landing puff and the small dishes. Letters map to tokens via KEYS."""
     g = {'catTree': tree(False), 'catCubbyFront': cubby_front(),
          'wandA': wand_swing(-2), 'wandB': wand_swing(0), 'wandC': wand_swing(2),
-         'boxBack': bb, 'boxFront': bf, 'boxSmallBack': sb, 'boxSmallFront': sf, 'boxTipped': tb, 'boxTippedFront': tip_front,
          'yarn': yarn(0), 'yarn1': yarn(1), 'yarn2': yarn(2), 'yarnTrail': yarn_trail(),
          'crinkle': crinkle(0), 'crinkle1': crinkle(1), 'butterflyA': bug(0), 'butterflyB': bug(1), 'dustA': dust(0), 'dustB': dust(1)}
     out = {k: v.g for k, v in g.items()}
@@ -118,21 +112,6 @@ def grids():
         gr, keys = cat_bowl(kind); name = 'catWater' if kind == 'water' else 'catBowl' + ('' if kind == 'full' else kind.title())
         out[name] = gr.g; KEYS[name] = keys
     for k in g: KEYS[k] = {c: token(c) for c in PAL}
-    for cat in cs.CATS:   # per cat: the tail poking out of the box (two wiggle frames) and two paws over its rim
-        pal = cs.CATS[cat]['pal']
-        tok = {hx.upper(): f'cat-{cat}-{l}' for l, hx in pal.items()}
-        for f, suffix in ((0, 'A'), (1, 'B')):
-            c = canvas(48, 20)
-            sleepy_tail(c, 4, 19, cat, f, marks=False)
-            c = [row[20:46] for row in c]   # crop to the tail (26 wide; the rim is the bottom row)
-            name = f'tail{cat.title()}{suffix}'
-            out[name] = [[(tok[v.upper()] if v else None) for v in row] for row in c]
-            KEYS[name] = {f'cat-{cat}-{l}': f'cat-{cat}-{l}' for l in pal}
-        name = f'paws{cat.title()}'
-        k = 'x' if cs.CATS[cat]['pat'] == 'points' else 'w' if cs.CATS[cat]['pat'] != 'tabby' else 'w'
-        out[name] = [[(None if ch == '.' else f'cat-{cat}-' + (k if ch == 'w' else 'o')) for ch in row] for row in
-                     ['.oooo..oooo.', 'owwwwooowwwwo'[:12], 'owowwooowoww'[:12], '.oooo..oooo.']]
-        KEYS[name] = {f'cat-{cat}-{l}': f'cat-{cat}-{l}' for l in pal}
     return out
 
 KEYS = {}
@@ -146,31 +125,6 @@ def cubby_mask(x, y):
     hx, hy, rx, ry = TREE['hole']
     return ((x + .5 - hx) / rx) ** 2 + ((y + .5 - hy) / ry) ** 2 <= 1
 
-# --- cardboard box: back layer (inside + flaps, behind the cat) and front layer (front wall, in front of the cat) ---
-def box(w=40, h=22):
-    back, front = Grid(w + 8, h + 8), Grid(w + 8, h + 8)
-    x0, y0 = 4, 8                                                       # front wall's top-left; the rim is at y0
-    back.rect(x0 + 1, y0 - 3, x0 + w - 2, y0, 'i')                      # the dark inside, seen over the rim
-    back.rect(x0 + 1, y0 - 3, x0 + w - 2, y0 - 3, 'q')                  # back rim
-    for i in range(6):                                                  # flaps folded out at the ends
-        back.rect(x0 - 4 + i // 2, y0 - 6 + i, x0 + 1, y0 - 6 + i, 'K')
-        back.rect(x0 + w - 2, y0 - 6 + i, x0 + w + 3 - i // 2, y0 - 6 + i, 'q')
-    front.rect(x0, y0, x0 + w - 1, y0 + h - 1, 'k')
-    front.rect(x0, y0, x0 + w - 1, y0, 'K'); front.rect(x0 + w - 3, y0, x0 + w - 1, y0 + h - 1, 'q')
-    front.rect(x0 + w // 2 - 3, y0, x0 + w // 2 + 2, y0 + 5, 't')       # tape
-    return back.outline('O'), front.outline('O'), (x0, y0, w, h)
-
-def tipped_box(w=34, h=24):
-    """On its side, opening to the right: the side panel, then the open end in shadow, flaps out top and bottom."""
-    g = Grid(w + 4, h + 6)
-    g.rect(1, 3, w - 14, h + 2, 'k'); g.rect(1, 3, w - 14, 3, 'K'); g.rect(1, h + 2, w - 14, h + 2, 'q')
-    g.rect(w // 2 - 10, 3, w // 2 - 6, h + 2, 't')
-    g.rect(w - 13, 3, w - 2, h + 2, 'i')                               # the open end
-    g.rect(w - 13, 3, w - 2, 4, 'q'); g.rect(w - 13, h + 1, w - 2, h + 2, 'q')   # its top and bottom edges
-    for i in range(3): g.rect(w - 13 + 2 * i, 2 - i, w - 1 + i, 2 - i, 'K')      # flap folded up and out
-    return g.outline('O')
-
-# --- toys ---
 def yarn(rot=0):
     g = Grid(10, 10)
     g.ell(5, 5, 4.6, 4.6, 'r')
@@ -245,91 +199,6 @@ def tree_scene():
     blit(c, cs.frame('earl', 'swat'), tx - 26, ty + TREE['cubby_top'] - 34)                              # batting the feather wand from the cubby roof
     return c
 
-def box_scenes():
-    """The six box moments, one per panel, each with a different cat."""
-    P = 60
-    FL = 51
-    c = canvas(P * 6, 56)
-    for i in range(6): floor_line(c, FL)
-    back, front, (bx, by, bw, bh) = box()
-    B, F = back.hexes(), front.hexes()
-    def panel(i, cat, pose, dx, dy, small=False, extra=None):
-        ox = i * P + 6
-        oy = FL - (bh + by) - 1
-        if small:
-            sb, sf, (sx, sy, sw, sh) = box(22, 10); blit(c, sb.hexes(), ox + 6, FL - (sh + sy) - 1)
-        else: blit(c, B, ox, oy)
-        if pose:                                                        # inside the box: nothing pokes out of its sides or bottom
-            x0, x1 = (ox + 6 + sx, ox + 6 + sx + sw) if small else (ox + bx + 1, ox + bx + bw - 1)
-            blit(c, cs.frame(cat, pose), ox + dx, oy + dy, mask=None if small else (lambda x, y: x0 <= ox + dx + x < x1 and oy + dy + y < oy + by + bh))
-        if small: blit(c, sf.hexes(), ox + 6, FL - (sh + sy) - 1)
-        else: blit(c, F, ox, oy)
-        if extra: extra(ox, oy)
-    # 1 peek: just ears and eyes over the rim (eyes follow the cursor)
-    panel(0, 'miso', 'sit', -4, -8)
-    # 2 squeezed loaf in a box far too small
-    panel(1, 'inky', 'loaf', -2, -6, small=True)
-    # 3 paws over the edge
-    inky_paw = cs.CATS['clover']['pal']
-    def paws(ox, oy):                                                   # two front paws resting over the rim, toes showing
-        for px in (ox + 20, ox + 26):
-            for y, row in enumerate(['.oooo.', 'owwwwo', 'owowwo', '.oooo.']):
-                for x, k in enumerate(row):
-                    if k != '.': c[oy + by - 2 + y][px + x] = inky_paw[k]
-    panel(2, 'clover', 'sit', -4, -10, extra=paws)
-    # 4 pop-up: you moved nearby, up it comes
-    panel(3, 'earl', 'alert', -4, -19)
-    # 5 asleep in the box: only the tail pokes out, the tip curling one way then the other, a "z" drifting up
-    def tail(ox, oy): sleepy_tail(c, ox, oy + by, 'miso', 0)
-    panel(4, 'miso', None, 0, 0, extra=tail)
-    # 6 box tipped on its side, peeking out sideways
-    ox, tb = 5 * P + 4, tipped_box()
-    ty = FL - tb.h + 1
-    blit(c, tb.hexes(), ox, ty)
-    blit(c, cs.frame('inky', 'loaf'), ox - 6, ty - 7, mask=lambda x, y: x - 6 >= 22 and 5 <= y - 7 <= 25)   # only the head shows, inside the open end
-    return c
-
-TAIL_TIPS = ([(29, 0), (29, -6), (30, -11), (32, -15), (35, -16), (37, -14)],      # tip hooked right
-             [(29, 0), (29, -6), (29, -11), (27, -15), (24, -16), (22, -14)])      # tip hooked left
-
-def sleepy_tail(c, ox, rim, cat, frame, marks=True):
-    """A thick striped tail rising out of the box (rim = the rim's y) with a hooked tip, wiggle ticks by the tip and a sleepy z."""
-    pal, r = cs.CATS[cat]['pal'], cs.Rig()
-    pts = [(x + 4, y + 18) for x, y in TAIL_TIPS[frame]]          # into the rig's frame, rim at y 18
-    r.line(pts, 1.3, 'tail')
-    g = [[None] * cs.W for _ in range(cs.H)]
-    for y in range(cs.H):
-        for x in range(cs.W):
-            if r.g[y][x]:
-                k = 'p' if cs.CATS[cat]['pat'] == 'tabby' and (x + y) % 3 == 0 else ('x' if cs.CATS[cat]['pat'] == 'points' else 'b')
-                g[y][x] = pal['l'] if not r.g[y - 1][x] else pal[k]
-    for y in range(cs.H):
-        for x in range(cs.W):
-            if not r.g[y][x] and any(0 <= y + dy < cs.H and 0 <= x + dx < cs.W and r.g[y + dy][x + dx] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-                g[y][x] = pal['o']
-    for y in range(cs.H):                                          # nothing below the rim: the box's front wall hides it
-        for x in range(cs.W):
-            if g[y][x] and y < 18: c[rim - 18 + y][ox - 4 + x] = g[y][x]
-    if not marks: return
-    tx, ty = pts[-1]
-    side = 1 if frame == 0 else -1                                  # wiggle ticks on the outside of the curl
-    for dx, dy in ((3, -2), (4, -1), (4, 0), (3, 1)):          # a ')' swish beside the tip
-        c[rim - 18 + ty + dy][ox - 4 + tx + side * dx] = '#8A7A68'
-    zx = ox + (8 if frame == 0 else 40)                             # a small sleepy z over the box
-    for x, y in ((0, 0), (1, 0), (2, 0), (3, 0), (2, 1), (1, 2), (0, 3), (1, 3), (2, 3), (3, 3)): c[rim - 17 + y][zx + x] = '#8A7A68'
-
-def tail_wiggle():
-    """Two frames of the tail-poke moment, for a little looping preview."""
-    back, front, (bx, by, bw, bh) = box()
-    frames = []
-    for f in (0, 1):
-        c = canvas(56, 56); floor_line(c, 51)
-        oy = 51 - (bh + by) - 1
-        blit(c, back.hexes(), 4, oy); blit(c, front.hexes(), 4, oy)
-        sleepy_tail(c, 4, oy + by, 'miso', f)
-        frames.append(c)
-    return [sum((frames[0][y], frames[1][y]), []) for y in range(56)]
-
 def toys_scene():
     c = canvas(300, 46); floor_line(c, 41)
     blit(c, yarn_trail().hexes(), 2, 37); blit(c, yarn(0).hexes(), 28, 32)              # yarn ball rolling, trail behind
@@ -368,6 +237,6 @@ def windows_scene():
 if __name__ == '__main__':
     root = sys.argv[1] if len(sys.argv) > 1 else '.'
     os.makedirs(f'{root}/build', exist_ok=True)
-    for name, grid in (('cat_tree_mock', tree_scene()), ('cat_box_mock', box_scenes()), ('cat_toys_mock', toys_scene()), ('cat_windows_mock', windows_scene()), ('cat_box_tail_wiggle', tail_wiggle())):
+    for name, grid in (('cat_tree_mock', tree_scene()), ('cat_toys_mock', toys_scene()), ('cat_windows_mock', windows_scene())):
         cs.save_png(f'{root}/build/{name}.png', grid, scale=4)
         print('wrote', f'{root}/build/{name}.png')
