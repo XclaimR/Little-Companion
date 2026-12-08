@@ -1,5 +1,5 @@
-# The lizards' home (designs; not in the app yet): big wild rock with a crevice (warm/cool), a basking lamp clipped under
-# a tall driftwood perch (on/off), half-log hide, cork-bark tube, bromeliad,
+# The lizards' home (designs; not in the app yet): big wild rock with a crevice (warm/cool), a branch growing in mid-air
+# from the screen edge with a basking dome (on/off) clipped under it, half-log hide, cork-bark tube, bromeliad,
 # wall branch, water droplets, cricket (2 frames), moth (2 frames), mealworm dish, Rumble's "to-KAY!" bubble.
 # Every colour is one the Pixelwright palette already has (kennel, plant, bowls, cat home).
 # python3 lizard_home.py tools/art -> build/lizard_home.png (the objects on one transparent sheet, 1x)
@@ -18,7 +18,6 @@ PAL = {
     'z': '#6B5A44', 't': '#E2CDB0',                                                                  # moth body, wing light
     '1': '#6B5A44', '2': '#C9B48E',                                                                  # rock dark stone, lichen
     '3': '#24222A', '4': '#33303A', '5': '#4C4856',                                                  # basking dome (black enamel)
-    '7': '#CFC9C0', '8': '#B5A898', '6': '#6A5F68',                                                  # driftwood: silvery grey (grain m)
     '9': '#D24B4B', '@': '#E05A4F',                                                                  # bromeliad bloom
     'b': '#4A2418', 'u': '#F2B39A', 'U': '#D9774F', 'S': '#B05A38', 'M': '#D9B98A', 'e': '#A8875A', 'T': '#1D1922',   # dish, worms, ink
 }
@@ -163,7 +162,7 @@ LAMP_HANG = (10, 1)   # where the clamp grips a branch (the lamp's own pixels)
 def basking_lamp(on):
     """A reptile basking lamp: a deep black dome with vent slots, clipped by a spring clamp under a branch,
     an amber basking bulb in its mouth and a cable looping off. Warm rays fall from it when it's on."""
-    c = Canvas(22, 30)
+    c = Canvas(22, 44)
     c.rect(8, 0, 12, 1, '4'); c.rect(9, 2, 11, 4, '3')                                           # the clamp bracket round the limb, and its stem
     c.rect(9, 5, 11, 6, '5')                                                                      # socket neck
     c.poly([(8, 7), (13, 7), (18, 12), (20, 17), (1, 17), (3, 12)], '4')                          # the bell
@@ -180,33 +179,35 @@ def basking_lamp(on):
     if not on: c.put(10, 19, 'n')
     c.outline('T')
     if on:
-        for i, (x, y) in enumerate([(5, 23), (4, 26), (10, 23), (10, 26), (16, 23), (17, 26), (7, 28), (14, 28)]):
-            c.put(x, y, 'Y' if i % 3 else 'E')
+        for i, (x, y) in enumerate([(6, 23), (4, 28), (2, 34), (1, 40), (10, 23), (10, 29), (10, 35), (10, 41),
+                                    (15, 23), (17, 28), (19, 34), (20, 40), (7, 31), (14, 31), (5, 38), (15, 38)]):
+            c.put(x, y, 'Y' if i % 3 else 'E')                                                   # a cone of warmth falling on the rock
     return c.rows()
 
-PERCH_TOP = (36, 64, 12)   # the lounging limb: flat from x 36 to 64, toes stand on row 12
-PERCH_LAMP = (56, 15)      # under the limb: where the lamp's clamp grips
-def driftwood():
-    """A weathered driftwood perch standing in the grass: the trunk leans up and forks; one arm runs out long and level
-    up high, for lounging (and the lamp clips under it); the other rises to a twiggy tip. Roots splay on the ground."""
-    c = Canvas(70, 72)
-    c.tube([(10, 71), (12, 58), (17, 46), (22, 35)], 3.8, 2.8, '8')                             # trunk
-    c.tube([(22, 35), (28, 24), (36, 15.5)], 2.8, 2.2, '8')                                       # arm rising
-    c.tube([(36, 15.5), (50, 14.5), (64, 15)], 2.2, 1.6, '8')                                     # the long level limb
-    c.tube([(64, 15), (67, 11)], 1.2, .7, '8')                                                    # its tip
-    c.tube([(21, 37), (13, 25), (9, 12), (10, 4)], 2.2, 1.0, '8')                                 # the other fork
-    c.tube([(12, 22), (17, 15)], 1.0, .6, '8'); c.tube([(9, 12), (5, 7)], .9, .5, '8')            # twigs
-    c.tube([(10, 70), (2, 71)], 1.6, 1.2, '8'); c.tube([(11, 70), (21, 71)], 1.6, 1.1, '8')      # roots
-    for y in range(72):
-        for x in range(70):
-            if c.g[y][x] == '8':
-                up = c.g[y - 1][x] if y else '.'; lf = c.g[y][x - 1] if x else '.'
-                rt = c.g[y][x + 1] if x + 1 < 70 else '.'; dn = c.g[y + 1][x] if y + 1 < 72 else '.'
-                if up == '.' or lf == '.': c.g[y][x] = '7'
-                elif rt == '.' or dn == '.': c.g[y][x] = '6'
-                elif hsh(x // 3, y) % 5 == 0: c.g[y][x] = 'm'                                     # weathered grain
-    for x, y in ((14, 52), (15, 53), (25, 30), (11, 20), (48, 15)): c.put(x, y, '1')             # knots
-    c.outline('O')
+EDGE_TOP = (18, 70, 13)   # the edge branch's level stretch: x from, x to, and the row a lizard's toes stand on
+EDGE_LAMP = (50, 17)      # under the branch: where the basking dome's clamp grips (the warm rock goes on the grass below it)
+def edge_branch():
+    """A branch growing in from the side of the screen, mid-air, as if from a tree just beyond the laptop:
+    it enters cut off at the left edge (mirror it for the right), runs out long and level for lounging,
+    with a twig and a few leaves. The lizard climbs the wallpaper to reach it."""
+    W, H = 92, 34
+    c = Canvas(W, H)
+    c.tube([(0, 18), (10, 16), (24, 15), (50, 15.3), (72, 15.6), (86, 14)], 4.0, 1.4, 'i')        # the limb
+    c.tube([(58, 15), (64, 8), (66, 3)], 1.3, .6, 'i')                                            # a twig up
+    c.tube([(20, 18), (24, 24), (25, 29)], 1.2, .6, 'i')                                          # a twig down
+    for y in range(H):
+        for x in range(W):
+            if c.g[y][x] == 'i':
+                up = c.g[y - 1][x] if y else '.'; dn = c.g[y + 1][x] if y + 1 < H else '.'
+                if up == '.': c.g[y][x] = 'a'
+                elif dn == '.': c.g[y][x] = 's'
+                elif hsh(x // 3, y) % 6 == 0: c.g[y][x] = 's'                                    # bark
+    leaves = [((66, 3), 'g'), ((62, 6), 'v'), ((88, 13), 'g'), ((85, 18), 'v'), ((25, 30), 'g'), ((12, 12), 'v')]
+    for (x, y), col in leaves:
+        c.ell(x, y, 2.4, 1.5, col); c.put(x, y, 'G' if col == 'g' else 'g')
+    for y in range(H): c.g[y][0] = c.g[y][0] if c.g[y][0] in '.' else 'i'                        # the cut-off end at the screen edge
+    c.outline('K')
+    for y in range(H): c.g[y][0] = '.' if c.g[y][0] == 'K' else c.g[y][0]                        # no outline along the screen edge
     return c.rows()
 
 def cork_tube():
@@ -245,7 +246,7 @@ OBJECTS = {}   # name -> rows, laid out on the sheet below
 def build():
     OBJECTS.clear()
     OBJECTS.update({'rock_warm': wild_rock(True), 'rock': wild_rock(False), 'lamp_on': basking_lamp(True), 'lamp_off': basking_lamp(False),
-                    'perch': driftwood(), 'log': log_hide(), 'cork': cork_tube(), 'bromeliad': bromeliad(), 'branch': branch(),
+                    'edge_branch': edge_branch(), 'log': log_hide(), 'cork': cork_tube(), 'bromeliad': bromeliad(), 'branch': branch(),
                     'drop_s': DROPS[0], 'drop_m': DROPS[1], 'drop_l': DROPS[2], 'cricket0': CRICKET[0], 'cricket1': CRICKET[1],
                     'moth0': [r.replace('R', 'm') for r in MOTH[0]], 'moth1': [r.replace('R', 'm') for r in MOTH[1]], 'dish': DISH, 'bubble': bubble()})
     return OBJECTS
@@ -270,32 +271,31 @@ def stamp(g, rows_hex, ox, oy):
 def hexed(rows): return [[None if ch == '.' else PAL[ch] for ch in r] for r in rows]
 
 def mockups():
-    """The home on the grass: the driftwood perch with Zest lounging on its high limb, the basking lamp clipped under it,
-    warming the big rock where Duchess basks; Rumble peeks from the rock's crevice with his bubble; Gremlin asleep in the
-    cork tube is just his tail tip; Disco in the bromeliad; the log, dish and a cricket."""
+    """A desktop corner: the branch comes in from the left screen edge mid-air with Zest lounging on it and Disco
+    climbing the wallpaper up to it; the basking dome is clipped under the branch, warming the rock on the grass below
+    (Duchess basking, Rumble in the crevice), then the cork tube, the bromeliad, the log, the dish and Gremlin."""
     import lizard_sheet as L
-    W, Hh = 300, 96
-    g = [[None] * W for _ in range(Hh)]
-    GY = 92
+    W, Hh = 300, 150
+    g = [['#C9D6DF'] * W for _ in range(Hh)]                                                     # wallpaper
+    GY = 146
     for x in range(W): g[GY][x] = '#7CC072'; g[GY + 1][x] = '#5FA05A'; g[GY + 2][x] = '#5FA05A'; g[GY + 3][x] = '#357544'
     o = build()
-    px, py = 2, GY - 71
-    stamp(g, hexed(o['perch']), px, py)
-    stamp(g, hexed(o['lamp_on']), px + PERCH_LAMP[0] - LAMP_HANG[0], py + PERCH_LAMP[1] - LAMP_HANG[1])
-    stamp(g, L.frame('zest', 'side_bask'), px + PERCH_TOP[0] - 12, py + PERCH_TOP[2] - 46)   # lounging on the high limb
-    rx = px + 26
+    stamp(g, L.frame('disco', 'back_walk1'), 96, 70)                                              # climbing the wall toward the branch
+    by = 58
+    stamp(g, hexed(o['edge_branch']), 0, by)
+    stamp(g, L.frame('zest', 'side_bask'), EDGE_TOP[0] + 4, by + EDGE_TOP[2] - 46)              # lounging up high
+    stamp(g, hexed(o['lamp_on']), EDGE_LAMP[0] - LAMP_HANG[0], by + EDGE_LAMP[1] - LAMP_HANG[1])   # clipped under it, warming the rock
+    rx = 14
     stamp(g, hexed(o['rock_warm']), rx, GY - 27)
-    stamp(g, L.frame('duchess', 'side_bask'), rx + 10, GY - 27 + 7 - 46)                         # on the warm top
+    stamp(g, L.frame('duchess', 'side_bask'), rx + 14, GY - 27 + 7 - 46)
     rum = [[c if x >= 26 else None for x, c in enumerate(row)] for row in L.frame('rumble', 'side_peek')]
-    stamp(g, rum, rx + 18 - 26 + 2, GY - 46)                                                    # his head out of the crevice
-    stamp(g, hexed(o['bubble']), rx + 46, GY - 52)
-    stamp(g, hexed(o['cork']), 120, GY - 16)
-    stamp(g, hexed(o['bromeliad']), 156, GY - 39)
-    stamp(g, L.frame('disco', 'side_stand'), 160, GY - 39 + 20 - 45)                             # perched on a leaf
-    stamp(g, hexed(o['log']), 200, GY - 15)
-    stamp(g, hexed(o['dish']), 240, GY - 7)
+    stamp(g, rum, rx + 18 - 26 + 2, GY - 46)
+    stamp(g, hexed(o['bubble']), rx + 52, GY - 50)
+    stamp(g, hexed(o['cork']), 92, GY - 16)
+    stamp(g, hexed(o['bromeliad']), 132, GY - 39)
+    stamp(g, hexed(o['log']), 184, GY - 15)
+    stamp(g, hexed(o['dish']), 224, GY - 7)
     stamp(g, L.frame('gremlin', 'side_stalk'), 236, GY - 46)
-    stamp(g, hexed(o['cricket0']), 286, GY - 7)
     return g
 
 if __name__ == '__main__':
