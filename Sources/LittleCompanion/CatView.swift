@@ -212,6 +212,8 @@ extension World {
 
     /// LC_DEMO=windows: a small window low beside the tree (in leaping range of its top perch); up it goes, a toy turns up to
     /// knock off, it carries the crinkle ball up, rides the window as it's dragged, and falls when it goes.
+    /// In front of the other windows (without taking focus), so nothing covers its top edge, and the window list re-read.
+    func raiseTestWindow() { testWindow?.orderFrontRegardless(); windowsAt = 0 }
     var testTarget: String { "w:\(testWindow?.windowNumber ?? 0)" }
     func windowTour(_ step: Int) {
         switch step {
@@ -224,17 +226,20 @@ extension World {
             testWindow = w
             windowsAt = 0
             Timer.scheduledTimer(withTimeInterval: 1, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.test(.climb, self?.testTarget) } }
-        case 1: let e = environment(); brain.withCat { $0.debugKnockOff(env: e) }; render()
-        case 2: test(.carry, "crinkle")
+        case 1:   // a toy turns up beside it to knock off (onto the window first if it isn't up there)
+            raiseTestWindow()
+            if brain.perch != testTarget { testCatOnWindow() }
+            let e = environment(); brain.withCat { $0.debugKnockOff(env: e) }; render()
+        case 2: raiseTestWindow(); test(.carry, "crinkle")
         case 3:   // up again, then the window is dragged slowly to the right
-            test(.climb, testTarget)
+            raiseTestWindow(); test(.climb, testTarget)
             for k in 1...30 {
                 Timer.scheduledTimer(withTimeInterval: 8 + Double(k) * 0.1, repeats: false) { [weak self] _ in MainActor.assumeIsolated {
                     guard let w = self?.testWindow else { return }
                     w.setFrameOrigin(NSPoint(x: w.frame.minX + 6, y: w.frame.minY))
                 } }
             }
-        case 4: test(.climb, testTarget)
+        case 4: raiseTestWindow(); test(.climb, testTarget)
         default: testWindow?.orderOut(nil)   // gone: down it falls
         }
     }
