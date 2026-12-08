@@ -140,11 +140,11 @@ CRICKET = [   # standing, then mid-hop (legs kicked out)
     ['.x.....x....', '..x...x.....', '...xxxxxx...', '..xkjjJJjx..', '.xkjjjjjjjx.', '..xxkxxkxx..', '.x..x..x.x..'],
     ['x......x....', '.x....x.....', '..xxxxxx....', '.xkjjJJjxx..', 'xkjjjjjjjkx.', '.xxxxxxxx.kx', '..........xx'],
 ]
-MOTH = [      # wings open (resting on the wall), wings up (fluttering off)
+MOTH = [  # (wing edges R are drawn darker below)      # wings open (resting on the wall), wings up (fluttering off)
     ['.x.......x.', '..x.....x..', '.OOO.z.OOO.', 'OrrrOzOrrrO', 'OrmrrzrrmrO', 'ORrrrzrrrRO', '.ORRtztRRO.', '..OOOzOOO..', '.....O.....'],
     ['..x.....x..', '...x...x...', '....OzO....', '...OrzrO...', '..OrmzmrO..', '..ORrzrRO..', '...OOzOO...', '.....O.....', '...........'],
 ]
-DISH = ['.bbbbbbbbbbbbbb.', 'bMMeMMMbMMeMMMMb', 'bMeMMMMMeMMMMeMb', 'buuuuuuuuuuuuuub', '.bUUUUUUUUUUUUb.', '..bSSSSSSSSSSb..', '...bbbbbbbbbb...']
+DISH = ['...ee....ee.....', '..eMMe..eMMe.ee.', '.beMeMbbeMMebMMb', 'bMMeMMMMeMMMeMMb', 'buuuuuuuuuuuuuub', '.bUUUUUUUUUUUUb.', '..bSSSSSSSSSSb..', '...bbbbbbbbbb...']   # mealworm curls over the rim
 FONT = {   # 3x5
     't': ['.T.', 'TTT', '.T.', '.T.', '.TT'], 'o': ['...', 'TTT', 'T.T', 'T.T', 'TTT'], '-': ['...', '...', 'TTT', '...', '...'],
     'K': ['T.T', 'TT.', 'T..', 'TT.', 'T.T'], 'A': ['.T.', 'T.T', 'TTT', 'T.T', 'T.T'], 'Y': ['T.T', 'T.T', '.T.', '.T.', '.T.'],
@@ -172,7 +172,7 @@ def build():
     OBJECTS.update({'rock_warm': rock(True), 'rock': rock(False), 'lamp_on': lamp(True), 'lamp_off': lamp(False),
                     'log': log_hide(), 'plant': plant(), 'branch': branch(),
                     'drop_s': DROPS[0], 'drop_m': DROPS[1], 'drop_l': DROPS[2], 'cricket0': CRICKET[0], 'cricket1': CRICKET[1],
-                    'moth0': MOTH[0], 'moth1': MOTH[1], 'dish': DISH, 'bubble': bubble()})
+                    'moth0': [r.replace('R', 'm') for r in MOTH[0]], 'moth1': [r.replace('R', 'm') for r in MOTH[1]], 'dish': DISH, 'bubble': bubble()})
     return OBJECTS
 
 def layout(objs, gap=3):

@@ -13,20 +13,29 @@ from cat_sheet import save_png, hsh
 
 W = H = 48
 GROUND = 45          # the toe row of a lizard standing on the grass
-SHARED = dict(k='#1C1410', t='#E07A9A', w='#F2EEE6', r='#9A8F7E')
+SHARED = dict(k='#1C1410', t='#E07A9A', w='#F2EEE6')
+DULL = '#B8B0A4'   # shedding skin goes dull: two washed-out colours per lizard (D base, d light); the regrown tail uses them too
+
+def mix(a, b, t):
+    return '#' + ''.join(f'{round(int(a[i:i + 2], 16) * (1 - t) + int(b[i:i + 2], 16) * t):02X}' for i in (1, 3, 5))
+
+
 
 LIZARDS = {
     'zest':    dict(kind='giant day gecko', gecko=True, pupil='round',
                     pal=dict(o='#1F3A12', s='#4F9A1E', b='#7CCF2A', l='#B6EC5A', p='#D8402E', q='#E8EEB0', y='#3B6FC4', e='#F07A4A')),
-    'rumble':  dict(kind='tokay gecko', gecko=True, pupil='slit', head=1.15,
+    'rumble':  dict(kind='tokay gecko', gecko=True, pupil='slit', head=1.35,
                     pal=dict(o='#1C2230', s='#56667E', b='#7D90AA', l='#A6B6CC', p='#E07A3A', q='#C8D0DC', y='#D8C84A', e='#F5A868')),
     'gremlin': dict(kind='gargoyle gecko', gecko=True, pupil='slit', body=1.1, tail=0.9,
-                    pal=dict(o='#2A1F16', s='#7A5A3E', b='#A5825C', l='#CDB08A', p='#5C3F28', q='#D8C4A0', y='#C88A3A', e='#E8D6B4')),
+                    pal=dict(o='#2A1F16', s='#7A5A3E', b='#A5825C', l='#CDB08A', p='#6E5034', q='#D8C4A0', y='#C88A3A', e='#E8D6B4')),
     'disco':   dict(kind='green anole', gecko=False, pupil='round', head=0.85, body=0.85, snout=1.4, tail=1.1,
-                    pal=dict(o='#18381C', s='#3F8A2E', b='#62B83E', l='#9AD86A', p='#3F8A2E', q='#D8ECC0', y='#6A4A30', e='#FF6FA8')),
+                    pal=dict(o='#18381C', s='#3F8A2E', b='#62B83E', l='#9AD86A', p='#3F8A2E', q='#D8ECC0', y='#6A4A30', e='#FF6FA8', f='#D84A86')),
     'duchess': dict(kind='crested gecko', gecko=True, pupil='slit', head=1.1, tail=0.85,
                     pal=dict(o='#3A1E10', s='#B0602A', b='#D8893E', l='#F0B070', p='#F2DCA0', q='#F0C890', y='#C8A040', e='#F2DCA0')),
 }
+
+for _L in LIZARDS.values():
+    _L['pal']['D'] = mix(_L['pal']['b'], DULL, .45); _L['pal']['d'] = mix(_L['pal']['q'], DULL, .35)
 
 class Rig:
     def __init__(self, view):
@@ -77,12 +86,14 @@ def side(name, pose='stand', walk=0, tail='full', eyes='open'):
     if not L['gecko'] and pose == 'lick1': eyes = 'half'          # an anole can't lick its eyes: it blinks
     if not L['gecko'] and pose == 'lick2': eyes = 'shut'
     if not L['gecko']: lick = 0
-    by = 39.5 + low; hip = (17, by)
+    bob = [0, .5, 0, .5][walk] if pose == 'walk' else 0
+    by = 38.5 + low + bob; hip = (17, by)
+    r.qband = {'rear_back': 0, 'rear_belly': 4}.get(pose, 2)
     def rot(x, y):                                                # nose-up tilt about the hip
         dx, dy = x - hip[0], y - hip[1]; c, s = math.cos(-tilt), math.sin(-tilt)
         return hip[0] + dx * c - dy * s, hip[1] + dx * s + dy * c
     # walk: diagonal pairs (near fore + far hind, then far fore + near hind)
-    ph = [(2, -2, 0, 0), (0, 0, 1, 0), (-2, 2, 0, 0), (0, 0, 0, 1)][walk] if pose == 'walk' else (0, 0, 0, 0)
+    ph = [(3, -3, 0, 0), (0, 0, 2, 0), (-3, 3, 0, 0), (0, 0, 0, 2)][walk] if pose == 'walk' else (0, 0, 0, 0)
     a, b_, liftA, liftB = ph   # pair A (near fore, far hind) foot shift; pair B shift; lifts
     spread = {'stand': 0, 'splay': 2, 'wide': 3}[legs]
     def leg(shoulder, fx, lift, part, front):
@@ -90,7 +101,8 @@ def side(name, pose='stand', walk=0, tail='full', eyes='open'):
         fy = GROUND - lift
         if front and tilt > 0.4:   # reared up: front feet reach forward, off the ground
             fx, fy = sx + 3, sy + 2.5
-        ex, ey = (sx + fx) / 2 + (1.2 if front else -1.2), max(sy, fy - 2.5) + .5
+        if front and part == 'far' and pose == 'rear_back': fx, fy = sx + 2, sy - 2      # the far hand reaches up the wall first
+        ex, ey = (sx + fx) / 2 + (1.8 if front else -1.8), max(sy, fy - 2.5) - .3   # elbows and knees bent out
         if legs != 'stand': ey = fy - 1
         r.tube([(sx, sy), (ex, ey)], 1.25, 1.0, part); r.tube([(ex, ey), (fx, fy)], 1.0, 0.8, part)
         for dx in (-1, 0, 1, 2) if front else (-2, -1, 0, 1):
@@ -102,8 +114,9 @@ def side(name, pose='stand', walk=0, tail='full', eyes='open'):
     if tail != 'none':
         tl = [(14, by + .5), (8, by + 2), (3, by + 2.5), (1, by + 1)]
         if pose in ('sleep', 'bask'): tl = [(14, by + .5), (8, by + 2.5), (3, by + 3.5), (1, by + 3.5)]
-        if pose == 'walk': tl[-1] = (1, by + 1 + (walk % 2) * 1.5)
-        if tail == 'stub': r.tube([(14, by + .5), (10.5, by + 1.2)], 2.6, 2.2, 'stub')
+        if pose == 'walk':   # the whole tail swings with the stride, most at the tip
+            sw = [-1, 0, 1, 0][walk]; tl = [(x, y + sw * i * .9) for i, (x, y) in enumerate(tl)]
+        if tail == 'stub': r.tube([(14, by + .5), (9.5, by + 1.3)], 2.6, 1.5, 'stub')
         else:
             t2 = [(x * ts + 14 * (1 - ts), y) for x, y in tl]
             r.tube(t2, 2.6 * bs, 0.6, 'tail')
@@ -115,13 +128,30 @@ def side(name, pose='stand', walk=0, tail='full', eyes='open'):
     r.ell(28.5, by - .5 + head_dy * .4, 3.2, 3.0 * bs, 'neck', -tilt)
     hx, hy = 33 + (sn - 1) * 1.5, by - 1.5 + head_dy
     r.ell(hx, hy, 4.6 * hs, 3.1 * hs, 'head', -tilt)
-    r.ell(hx + 3.2 * sn, hy + 0.9, 2.8 * sn, 2.0 * hs, 'head', -tilt)
+    r.ell(hx + 3.2 * sn, hy + 0.9, 2.8 * sn, 2.0 * hs * (1.15 if name == 'rumble' else 1), 'head', -tilt)   # Rumble's heavy jaw
+    if name == 'duchess':   # the crested gecko's broad triangular head, widest at the back
+        r.ell(hx - 1.5, hy - .3, 3.6, 3.6, 'head', -tilt)
     if fan:   # throat: Disco's pink fan, the others puff the throat / open the mouth to call
-        if not L['gecko']: r.ell(hx - 0.5, hy + 3.5 + fan * .8, 2.2 + fan * 1.3, 1.6 + fan * 1.4, 'dew', -tilt)
+        if not L['gecko']:   # a half disc hanging from the jaw down the chest
+            fy = hy + 1.5
+            for y in range(H):
+                for x in range(W):
+                    X, Y = r.T(hx - 1.5, fy)
+                    if y >= Y and ((x - X) / (1.8 + fan * 1.4)) ** 2 + ((y - Y) / (1.6 + fan * 2.0)) ** 2 <= 1 and r.g[y][x] is None:
+                        r.g[y][x] = 'dew'
         elif fan == 1: r.ell(hx - 0.5, hy + 2.6, 2.6, 1.6, 'throat', -tilt)
         else: call = 1
     T = rot
-    ex, ey = T(hx + 0.8 * hs, hy - 1.2 * hs)
+    ex, ey = T(hx + 0.8 * hs, hy - 1.2 * min(hs, 1.15))
+    if name == 'gremlin':   # knobs: bumps breaking the outline along the back and behind the head
+        for x in range(W):
+            col = [y for y in range(H) if r.g[y][x] in ('body', 'neck', 'head')]
+            if col and x % 3 == 0 and 8 < x < hx + 2: r.g[col[0] - 1][x] = 'knob'
+    if name == 'duchess':   # eyelash crests standing above the brow, and the crest fringe down the back
+        for dx, dy in ((-2, -2), (-1, -2), (0, -3), (1, -2), (2, -3), (3, -2)): r.put(ex + dx, ey + dy, 'crest')
+        for x in range(W):
+            col = [y for y in range(H) if r.g[y][x] in ('body', 'neck')]
+            if col and x % 2 == 0 and 12 < x < 30: r.g[col[0] - 1][x] = 'crest'
     r.eye = (int(round(ex)), int(round(ey)), eyes)
     r.mouth = [T(hx + 5.5 * sn - i, hy + 1.2 + i * .12) for i in range(int(5 * sn))]
     r.tip = T(hx + 3.2 * sn + 2.8 * sn, hy + 1.0)
@@ -137,13 +167,14 @@ def top(name, view='back', walk=0, tail='full', ysc=1.0, pose='stand'):
     L = LIZARDS[name]; hs, bs, sn, ts = L.get('head', 1), L.get('body', 1), L.get('snout', 1), L.get('tail', 1)
     r = Rig(view); cx = 24
     base = 47.0
-    r.T = lambda x, y: (x, base - (base - y) * ysc)
+    lunge = -2.5 if pose == 'lunge' else 0
+    r.T = lambda x, y: (x, 22 - (22 - y) * ysc + (1.5 if lunge else 0))
     bend = [1.2, 0, -1.2, 0][walk] if pose == 'walk' else 0
     curl = [3, 1, -3, -1][walk] if pose == 'walk' else 3
-    lunge = -3 if pose == 'lunge' else 0
     slip = 2 if pose == 'slip' else 0
     def sx(y): return cx + bend * math.sin((y - 4) / 26 * math.pi) + (curl * ((y - 28) / 18) ** 2 if y > 28 else 0)
-    prof = [(3 - (sn - 1) * 2, 1.4), (5, 2.6 * hs), (8.5, 3.9 * hs), (10.5, 3.9 * hs), (12.5, 2.9), (14.5, 3.7 * bs),
+    duch = 1.2 if name == 'duchess' else 1
+    prof = [(3 - (sn - 1) * 2, 1.4), (5, 2.6 * hs / duch), (8.5, 3.9 * hs), (10.5, 3.9 * hs * duch), (12.5, 2.9), (14.5, 3.7 * bs),
             (18, 4.7 * bs), (23, 4.7 * bs), (27, 3.9 * bs), (29.5, 2.7 * bs), (34, 2.0 * bs), (40, 1.3), (46 * ts + 29.5 * (1 - ts), 0.55)]
     end = {'full': prof[-1][0], 'stub': 32.5, 'none': 29.2}[tail]
     def hw(y):
@@ -174,13 +205,22 @@ def top(name, view='back', walk=0, tail='full', ysc=1.0, pose='stand'):
         if pose == 'slip' and front: fy -= 1.5; fx = ex
         r.tube([(bx, hipy), (ex, ey)], 1.3 * bs, 1.05, 'leg', ysc)
         r.tube([(ex, ey), (fx, fy)], 1.05, 0.9, 'leg', ysc)
-        X, Y = r.T(fx, fy)
-        for dx, dy in ((0, 0), (s, 0), (0, -1 if front else 1), (s, -1 if front else 1), (-s, -1 if front else 1)):
-            if L['gecko'] or (dx, dy) != (-s, -1 if front else 1): r.put(X + dx, Y + dy, 'pad')
+        X, Y = r.T(fx, fy); f = -1 if front else 1
+        r.put(X, Y, 'leg')
+        for tx, ty in ((-1, 2), (1, 2), (2, 0)) if front else ((2, 0), (1, 2), (-1, 2)):   # three splayed toes
+            r.put(X + s * tx * .5, Y + f * ty * .5, 'leg'); r.put(X + s * tx, Y + f * ty, 'pad' if L['gecko'] else 'leg')
     leg(-1, 15.5, True, ph); leg(1, 15.5, True, -ph); leg(-1, 25, False, -ph); leg(1, 25, False, ph)
     # eyes bulge at the sides of the head
     ey = 8.3 + lunge
     r.eyes = [r.T(sx(ey) + s * (3.9 * hs + .4), ey) for s in (-1, 1)]
+    if name == 'gremlin':   # knobs bump the outline at the back of the head and along the flanks
+        for yy in (11, 17, 21, 25):
+            for s_ in (-1, 1):
+                X, Y = r.T(sx(yy) + s_ * (hw(yy) + .6), yy); r.put(X, Y, 'knob')
+    if name == 'duchess':   # eyelash crests flaring out past the head
+        for s_ in (-1, 1):
+            for yy, ww in ((6.5, 3.6), (7.5, 4.4)):
+                X, Y = r.T(sx(yy) + s_ * ww, yy); r.put(X, Y, 'crest')
     for x, y in r.eyes:   # bulging eyes: two pixels wide, the outer one the eye itself
         for dx in (0, -1 if x > cx else 1):
             r.put(x + dx, y, 'eye'); r.put(x + dx, y + 1, 'eye')
@@ -204,43 +244,50 @@ def paint(r, name, shed=None):
                 up, dn, dn2 = at(x, y - 1), at(x, y + 1), at(x, y + 2)
                 if p in skin:
                     if up is None or up in ('far',): k = 'l'
-                    elif dn is None or dn in ('leg', 'far', 'pad', 'farpad') or (p != 'tail' and (dn2 is None or dn2 in ('far', 'farpad'))):
-                        k = 'q' if p in ('body', 'neck', 'head', 'throat') else 's'
+                    elif dn is None or dn in ('leg', 'far', 'pad', 'farpad') or (p != 'tail' and r.qband and any(at(x, y + i) in (None, 'far', 'farpad', 'leg') for i in range(2, r.qband + 1))):
+                        k = ('q' if r.qband else 's') if p in ('body', 'neck', 'head', 'throat') else 's'
                     elif up not in skin and p == 'tail': k = 'l'
                     k = marks_side(name, x, y, p, k, at, r)
                 elif p == 'far': k = 's'
                 elif p == 'farpad': k = 's'
                 elif p == 'pad': k = 'l' if L['gecko'] else 'b'
                 elif p == 'leg': k = 'l' if at(x, y - 1) is None else 'b'
-                elif p == 'dew': k = 'e'
-                elif p == 'stub': k = 'r'
+                elif p == 'dew': k = 'f' if at(x, y - 1) not in ('dew', None) or at(x - 1, y) not in ('dew', None) else 'e'
+                elif p == 'stub': k = 'd' if at(x, y - 1) is None else 'D'
+                elif p == 'knob': k = 'e'
+                elif p == 'crest': k = 'p'
                 elif p == 'stump': k = 's'
             else:
                 belly = r.view == 'belly'
                 edge = at(x - 1, y) is None or at(x + 1, y) is None
-                if p in skin + ('stub',):
-                    if p == 'stub': k = 'r'
+                if p == 'knob': k = 'e'
+                elif p == 'crest': k = 'p'
+                elif p in skin + ('stub',):
+                    if p == 'stub': k = 'd' if belly or at(x - 1, y) is None else 'D'
                     elif belly: k = 'b' if edge else 'q'
                     else:
-                        mid = r.spine(y) if r.T(0, 0) == (0, 0) else None
-                        k = 's' if edge else 'b'
-                        if mid is not None and abs(x - mid) < .6 and not edge: k = 'l'
+                        mid = r.spine(y)   # (approximate on the squashed turn frame)
+                        k = 's' if at(x + 1, y) is None else 'b'   # light from the top left: the right flank in shade
+                        if mid is not None and abs(x - mid + 1) < .6 and not edge: k = 'l'
                         k = marks_back(name, x, y, p, k, mid, edge)
                 elif p == 'leg': k = 'q' if belly and not edge else ('s' if edge else 'b')
                 elif p == 'pad': k = ('l' if L['gecko'] else 'q') if belly else 'b'
             out[y][x] = k
     face(r, name, out)
-    if shed == 'dull':   # a milky film over the skin: every other pixel washed with old skin
+    if shed == 'dull':   # the old skin dulls everything before it comes off
         for y in range(H):
             for x in range(W):
-                if out[y][x] in 'bslpe' and (x + 2 * y) % 4 == 0 and g[y][x] in skin: out[y][x] = 'w'
-    if shed == 'peel':   # loose patches lifting off; fresh bright skin showing under them
+                if g[y][x] in skin + ('leg', 'far', 'knob', 'crest'): out[y][x] = {'b': 'D', 'p': 'D', 'e': 'D', 'l': 'd', 'q': 'd'}.get(out[y][x], out[y][x])
+    if shed == 'peel':   # two or three loose patches of old skin lifting off, a shadow under each lifted edge
+        if r.view == 'side': patches = [(20, 37.3, 3, 1.3), (30, 37.5, 1.8, 1.2), (9, 39.8, 2.2, 1.0)]
+        else: patches = [(23, 19, 2.2, 3), (25, 25, 1.8, 2), (24, 32, 1.4, 2)]
+        inp = lambda x, y: any(((x - a) / c) ** 2 + ((y - b) / d) ** 2 <= 1 for a, b, c, d in patches)
         for y in range(H):
             for x in range(W):
-                if g[y][x] in skin and out[y][x] in 'bslp':
-                    v = hsh(x // 3, y // 2 + 7) % 7
-                    if v == 0: out[y][x] = 'w'
-                    elif v == 1 and out[y][x] == 'b': out[y][x] = 'l'
+                if g[y][x] in skin and inp(x, y): out[y][x] = 'w'
+        for y in range(H - 1, 0, -1):
+            for x in range(W):
+                if g[y][x] in skin and not inp(x, y) and inp(x, y - 1): out[y][x] = 'o'
     for y in range(H):   # outline round everything
         for x in range(W):
             if g[y][x] is None and any(at(x + dx, y + dy) is not None for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
@@ -258,9 +305,8 @@ def marks_side(name, x, y, p, k, at, r):
         if p == 'tail' and k == 'b' and hsh(x, y) % 13 == 0: return 'p'
     if name == 'rumble':
         if p in ('body', 'neck', 'head', 'tail') and k in 'b':
-            v = hsh(x // 2, y // 2) % 6
-            if v == 0: return 'p'
-            if v == 1 and (x + y) % 2: return 'e'
+            if y // 2 % 2 == 0 and (x // 2 + y // 4) % 3 == 0: return 'p'             # round orange spots, staggered
+            if hsh(x, y) % 11 == 0: return 'l'                                        # pale flecks
         if p == 'tail' and k in 'bs' and x % 4 == 0: return 'l'                          # pale tail bands
     if name == 'gremlin':
         if p in ('body', 'neck', 'tail', 'head') and k == 'b' and hsh(x // 2, y // 2) % 4 == 0: return 'p'   # mottles
@@ -279,13 +325,12 @@ def marks_back(name, x, y, p, k, mid, edge):
         if p == 'head' and abs(d) < 1.5 and 6 <= y <= 9: return 'p'                    # the red bar on the snout
         if p == 'body' and y > 18 and y % 3 == 0 and round(d + y) % 3 == 0 and abs(d) < 3: return 'p'   # red dots on the lower back
     if name == 'rumble':
-        v = hsh(x // 2, y // 2) % 6
-        if p in ('body', 'neck', 'head') and v == 0: return 'p'
-        if p in ('body', 'neck') and v == 1 and (x + y) % 2: return 'e'
+        if p in ('body', 'neck', 'head') and y // 2 % 2 == 0 and (x // 2 + y // 4) % 3 == 0: return 'p'
+        if p in ('body', 'neck') and hsh(x, y) % 11 == 0: return 'l'
         if p == 'tail' and y % 4 == 0: return 'l'
     if name == 'gremlin':
         if p != 'head' and hsh(x // 2, y // 2) % 4 == 0: return 'p'
-        if p == 'head' and hsh(x, y) % 5 == 0: return 'p'
+        if p == 'head' and hsh(x, y) % 9 == 0: return 'p'
         if p in ('body', 'head') and abs(abs(d) - 2) < .6 and y % 2 == 0: return 'e'     # two rows of knobs
     if name == 'duchess':
         if p in ('body', 'neck', 'head') and abs(abs(d) - 2.6) < .6: return 'p'        # the crests running down each side
