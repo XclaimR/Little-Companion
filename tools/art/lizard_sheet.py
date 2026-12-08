@@ -426,12 +426,14 @@ TOP = ['stand', 'walk0', 'walk1', 'walk2', 'walk3', 'tongue']
 EXTRA_BELLY = ['slip', 'lunge']
 SHEET = ([f'side_{p}' for p in SIDE] + [f'back_{p}' for p in TOP] + ['back_turn'] + [f'belly_{p}' for p in TOP + EXTRA_BELLY] + ['belly_turn']
          + ['side_shed_dull', 'side_shed_peel', 'back_shed_peel', 'side_tailless', 'tail_drop0', 'tail_drop1',
-            'side_stub', 'back_stub', 'belly_stub'])
+            'side_stub', 'back_stub', 'belly_stub']
+         + [f'{v}_stubwalk{i}' for v in ('side', 'back', 'belly') for i in range(4)])   # walking on the regrowing stub
 
 def rows(name, key):
     view, _, pose = key.partition('_')
     if view == 'tail': return dropped_tail(name, int(pose[-1]))
-    tail = 'stub' if pose == 'stub' else 'none' if pose == 'tailless' else 'full'
+    tail = 'stub' if pose.startswith('stub') else 'none' if pose == 'tailless' else 'full'
+    if pose.startswith('stubwalk'): pose = pose[4:]
     shed = pose[5:] if pose.startswith('shed_') else None
     base = 'stand' if pose in ('stub', 'tailless') or shed else pose
     walk = int(base[-1]) if base.startswith('walk') else 0
