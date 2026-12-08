@@ -230,13 +230,13 @@ public struct LizardBrain: PetBrain {
         switch here {
         case "wall":
             if dest.surface == "wall" { return [dest] }
-            if dest.surface == "branch" { let bx = clamp(dest.x, branchRange); return [Leg("wall", bx, fy - LizardHome.branchH + 26), dest] }
+            if dest.surface == "branch" { return [Leg("wall", branchWay(env).wallX, branchWay(env).y)] + ontoBranch(env) + [dest] }
             legs += [Leg("wall", s.x, low), side("grass", s.x)]
         case "branch":
             if dest.surface == "branch" { return [dest] }
-            legs.append(Leg("wall", s.x, fy - LizardHome.branchH + 26))
+            legs += [side("branch", branchWay(env).tipX), Leg("wall", branchWay(env).tipX, branchWay(env).y), Leg("wall", branchWay(env).wallX, branchWay(env).y)]   // off the tip, onto the wall
             if dest.surface == "wall" { return legs + [dest] }
-            legs += [Leg("wall", s.x, low), side("grass", s.x)]
+            legs += [Leg("wall", branchWay(env).wallX, low), side("grass", branchWay(env).wallX)]
         case "glass":
             if dest.surface == "glass" && Self.glassLineOK(s.x, y, dest.x, dest.y, env) { return [dest] }   // else down and up again
             if !(!calm && fy - y < 300 && rand(0...1) < 0.5) { legs.append(Leg("glass", s.x, low)) }   // climbs down, or lets go and drops
@@ -259,13 +259,18 @@ public struct LizardBrain: PetBrain {
             legs += [side("grass", clamp(left ? rockX - LizardHome.rockHalf - 8 : rockX + LizardHome.rockHalf + 8, g)),
                      side("rock", left ? rockRange.lowerBound : rockRange.upperBound), dest]
         case "wall", "glass": let x0 = clamp(dest.x, g); legs += [side("grass", x0), Leg(dest.surface, x0, low), dest]
-        case "branch": let bx = clamp(dest.x, branchRange); legs += [side("grass", bx), Leg("wall", bx, low), Leg("wall", bx, fy - LizardHome.branchH + 26), dest]
+        case "branch": legs += [side("grass", branchWay(env).wallX), Leg("wall", branchWay(env).wallX, low), Leg("wall", branchWay(env).wallX, branchWay(env).y)] + ontoBranch(env) + [dest]
         case "hide": legs += [side("grass", dest.x), dest]
         default: legs.append(dest)
         }
         return legs
     }
     var destHide: String? { s.activity.target }
+
+    /// The way up to the branch: up the wallpaper just right of the rock (clear of it and of the basking dome), then
+    /// sideways onto the branch's tip. `y`: the middle of its body on the wall, level with the branch.
+    func branchWay(_ env: Environment) -> (wallX: Double, tipX: Double, y: Double) { (rockX + LizardHome.rockHalf + 12, edge + 122, env.floorY - LizardHome.branchH - 14) }
+    func ontoBranch(_ env: Environment) -> [Leg] { [Leg("wall", branchWay(env).tipX, branchWay(env).y), Leg("branch", branchWay(env).tipX, sideY("branch", env))] }
 
     mutating func go(_ dest: Leg, _ env: Environment) { s.route = path(to: dest, env) }
 

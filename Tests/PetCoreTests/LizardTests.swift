@@ -49,7 +49,10 @@ func aLizardsDayHoldsInvariants(seed: UInt64) {
     #expect(legs.map(\.surface) == ["wall", "grass", "grass", "glass", "glass"])   // down the wall, along the grass, up the glass
     var up = lizard()
     let branch = up.path(to: Leg("branch", 60, 830 - LizardHome.branchH), env())
-    #expect(branch.map(\.surface) == ["grass", "wall", "wall", "branch"])         // the branch by way of the wallpaper
+    #expect(branch.map(\.surface) == ["grass", "wall", "wall", "wall", "branch", "branch"])   // the branch by way of the wallpaper...
+    let rock = up.s.objects.first { $0.kind == .rock }!.x
+    #expect(branch.filter { $0.surface == "wall" }.allSatisfy { $0.x > rock + LizardHome.rockHalf })   // ...up beside the rock, never through it or the dome
+    #expect(branch[3].y == branch[2].y && branch[4].x == branch[3].x)   // and sideways onto the branch's tip
 }
 
 @Test func onTheGlassItKeepsOffWindowsAndNeverCoversTheFrontOne() {
