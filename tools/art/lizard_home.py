@@ -179,9 +179,9 @@ def basking_lamp(on):
     if not on: c.put(10, 19, 'n')
     c.outline('T')
     if on:
-        for i, (x, y) in enumerate([(6, 23), (4, 28), (2, 34), (1, 40), (10, 23), (10, 29), (10, 35), (10, 41),
-                                    (15, 23), (17, 28), (19, 34), (20, 40), (7, 31), (14, 31), (5, 38), (15, 38)]):
-            c.put(x, y, 'Y' if i % 3 else 'E')                                                   # a cone of warmth falling on the rock
+        for dx in (-.45, 0, .45):                                                                  # three dashed rays fanning down
+            for t in range(3, 22):
+                if t % 4 < 2: c.put(10.5 + dx * t, 20 + t, 'E' if t < 12 else 'Y')
     return c.rows()
 
 EDGE_TOP = (18, 70, 13)   # the edge branch's level stretch: x from, x to, and the row a lizard's toes stand on
@@ -192,7 +192,7 @@ def edge_branch():
     with a twig and a few leaves. The lizard climbs the wallpaper to reach it."""
     W, H = 92, 34
     c = Canvas(W, H)
-    c.tube([(0, 18), (10, 16), (24, 15), (50, 15.3), (72, 15.6), (86, 14)], 4.0, 1.4, 'i')        # the limb
+    c.tube([(0, 18), (10, 16), (24, 15), (50, 15.3), (72, 15.6), (86, 14)], 5.0, 1.1, 'i')        # the limb
     c.tube([(58, 15), (64, 8), (66, 3)], 1.3, .6, 'i')                                            # a twig up
     c.tube([(20, 18), (24, 24), (25, 29)], 1.2, .6, 'i')                                          # a twig down
     for y in range(H):
@@ -201,7 +201,7 @@ def edge_branch():
                 up = c.g[y - 1][x] if y else '.'; dn = c.g[y + 1][x] if y + 1 < H else '.'
                 if up == '.': c.g[y][x] = 'a'
                 elif dn == '.': c.g[y][x] = 's'
-                elif hsh(x // 3, y) % 6 == 0: c.g[y][x] = 's'                                    # bark
+                elif hsh(x // 3, y) % 6 == 0 or x in (5, 11): c.g[y][x] = 's'                    # bark, and rings near the thick end
     leaves = [((66, 3), 'g'), ((62, 6), 'v'), ((88, 13), 'g'), ((85, 18), 'v'), ((25, 30), 'g'), ((12, 12), 'v')]
     for (x, y), col in leaves:
         c.ell(x, y, 2.4, 1.5, col); c.put(x, y, 'G' if col == 'g' else 'g')
