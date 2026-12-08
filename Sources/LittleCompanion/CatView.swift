@@ -239,7 +239,7 @@ extension World {
                     w.setFrameOrigin(NSPoint(x: w.frame.minX + 6, y: w.frame.minY))
                 } }
             }
-        case 4: raiseTestWindow(); test(.climb, testTarget)
+        case 4: raiseTestWindow(); if brain.perch != testTarget { testCatOnWindow() }   // up there for the last step
         default: testWindow?.orderOut(nil)   // gone: down it falls
         }
     }
