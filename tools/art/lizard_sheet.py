@@ -112,13 +112,13 @@ def side(name, pose='stand', walk=0, tail='full', eyes='open'):
     leg((18.5, by + .5), 20 + a + spread * .5, liftA, 'far', False)
     # tail
     if tail != 'none':
-        tl = [(14, by + .5), (8, by + 2), (3, by + 2.5), (1, by + 1)]
-        if pose in ('sleep', 'bask'): tl = [(14, by + .5), (8, by + 2.5), (3, by + 3.5), (1, by + 3.5)]
+        tl = [(14, by + .5), (8, by + 2), (3.5, by + 2.5), (2, by + 1)]
+        if pose in ('sleep', 'bask'): tl = [(14, by + .5), (8, by + 2.5), (3.5, by + 3.5), (2, by + 3.5)]
         if pose == 'walk':   # the whole tail swings with the stride, most at the tip
             sw = [-1, 0, 1, 0][walk]; tl = [(x, y + sw * i * .9) for i, (x, y) in enumerate(tl)]
         if tail == 'stub': r.tube([(14, by + .5), (9.5, by + 1.3)], 2.6, 1.5, 'stub')
         else:
-            t2 = [(x * ts + 14 * (1 - ts), y) for x, y in tl]
+            t2 = [(max(2, x * ts + 14 * (1 - ts)), y) for x, y in tl]
             r.tube(t2, 2.6 * bs, 0.6, 'tail')
     else:
         r.ell(13.5, by + .6, 1.8, 2.0, 'stump')
@@ -137,7 +137,7 @@ def side(name, pose='stand', walk=0, tail='full', eyes='open'):
             for y in range(H):
                 for x in range(W):
                     X, Y = r.T(hx - 1.5, fy)
-                    if y >= Y and ((x - X) / (1.8 + fan * 1.4)) ** 2 + ((y - Y) / (1.6 + fan * 2.0)) ** 2 <= 1 and r.g[y][x] is None:
+                    if y >= Y and ((x - X) / (3.4, 4.6)[fan - 1]) ** 2 + ((y - Y) / (4.0, 5.6)[fan - 1]) ** 2 <= 1 and r.g[y][x] is None:
                         r.g[y][x] = 'dew'
         elif fan == 1: r.ell(hx - 0.5, hy + 2.6, 2.6, 1.6, 'throat', -tilt)
         else: call = 1
@@ -151,7 +151,7 @@ def side(name, pose='stand', walk=0, tail='full', eyes='open'):
         for dx, dy in ((-2, -2), (-1, -2), (0, -3), (1, -2), (2, -3), (3, -2)): r.put(ex + dx, ey + dy, 'crest')
         for x in range(W):
             col = [y for y in range(H) if r.g[y][x] in ('body', 'neck')]
-            if col and x % 2 == 0 and 12 < x < 30: r.g[col[0] - 1][x] = 'crest'
+            if col and x % 2 == 0 and 23 < x < 31: r.g[col[0] - 1][x] = 'crest'   # neck and shoulders only
     r.eye = (int(round(ex)), int(round(ey)), eyes)
     r.mouth = [T(hx + 5.5 * sn - i, hy + 1.2 + i * .12) for i in range(int(5 * sn))]
     r.tip = T(hx + 3.2 * sn + 2.8 * sn, hy + 1.0)
@@ -167,16 +167,16 @@ def top(name, view='back', walk=0, tail='full', ysc=1.0, pose='stand'):
     L = LIZARDS[name]; hs, bs, sn, ts = L.get('head', 1), L.get('body', 1), L.get('snout', 1), L.get('tail', 1)
     r = Rig(view); cx = 24
     base = 47.0
-    lunge = -2.5 if pose == 'lunge' else 0
+    lunge = -1.5 if pose == 'lunge' else 0
     r.T = lambda x, y: (x, 22 - (22 - y) * ysc + (1.5 if lunge else 0))
     bend = [1.2, 0, -1.2, 0][walk] if pose == 'walk' else 0
     curl = [3, 1, -3, -1][walk] if pose == 'walk' else 3
     slip = 2 if pose == 'slip' else 0
     def sx(y): return cx + bend * math.sin((y - 4) / 26 * math.pi) + (curl * ((y - 28) / 18) ** 2 if y > 28 else 0)
     duch = 1.2 if name == 'duchess' else 1
-    prof = [(3 - (sn - 1) * 2, 1.4), (5, 2.6 * hs / duch), (8.5, 3.9 * hs), (10.5, 3.9 * hs * duch), (12.5, 2.9), (14.5, 3.7 * bs),
-            (18, 4.7 * bs), (23, 4.7 * bs), (27, 3.9 * bs), (29.5, 2.7 * bs), (34, 2.0 * bs), (40, 1.3), (46 * ts + 29.5 * (1 - ts), 0.55)]
-    end = {'full': prof[-1][0], 'stub': 32.5, 'none': 29.2}[tail]
+    prof = [(3, 1.4), (5, 2.6 * hs / duch), (8.5, 3.9 * hs), (10.5, 3.9 * hs * duch), (12.5, 2.9), (14.5, 3.7 * bs),
+            (18, 4.7 * bs), (23, 4.7 * bs), (27, 3.9 * bs), (29.5, 2.7 * bs), (34, 2.0 * bs), (40, 1.3), (min(45, 46 * ts + 29.5 * (1 - ts)), 0.55)]   # the tip's outline stays inside the frame
+    end = {'full': min(prof[-1][0], 42.5 if lunge else 99), 'stub': 32.5, 'none': 29.2}[tail]
     def hw(y):
         for (y0, w0), (y1, w1) in zip(prof, prof[1:]):
             if y0 <= y <= y1: return w0 + (w1 - w0) * (y - y0) / (y1 - y0)
@@ -294,7 +294,8 @@ def paint(r, name, shed=None):
                 out[y][x] = 'o'
     if getattr(r, 'tongue', 0) and r.view != 'side':
         tx, ty = int(round(r.tip[0])), int(round(r.tip[1]))
-        for i in range(r.tongue + 1): out[ty - i][tx] = 't'
+        for i in range(r.tongue + 1):
+            if ty - i >= 1: out[ty - i][tx] = 't'
     return [''.join(row) for row in out]
 
 def marks_side(name, x, y, p, k, at, r):
@@ -329,8 +330,9 @@ def marks_back(name, x, y, p, k, mid, edge):
         if p in ('body', 'neck') and hsh(x, y) % 11 == 0: return 'l'
         if p == 'tail' and y % 4 == 0: return 'l'
     if name == 'gremlin':
-        if p != 'head' and hsh(x // 2, y // 2) % 4 == 0: return 'p'
-        if p == 'head' and hsh(x, y) % 9 == 0: return 'p'
+        if (p == 'tail' or (p == 'body' and y > 17)) and hsh(x // 2, y // 2) % 4 == 0: return 'p'
+        if p == 'body' and hsh(x, y) % 7 == 0: return 'p'
+        if p in ('head', 'neck') and hsh(x, y) % 7 == 0: return 'p'                  # sparse on the head: no dark hood
         if p in ('body', 'head') and abs(abs(d) - 2) < .6 and y % 2 == 0: return 'e'     # two rows of knobs
     if name == 'duchess':
         if p in ('body', 'neck', 'head') and abs(abs(d) - 2.6) < .6: return 'p'        # the crests running down each side
@@ -387,8 +389,8 @@ def face(r, name, out):
     tx, ty = int(round(r.tip[0])), int(round(r.tip[1]))
     if 0 <= ty - 1 < H and out[ty - 1][tx - 2] in 'bl': out[ty - 1][tx - 2] = 's'
     if r.tongue:
-        for i in range(r.tongue * 2 - (1 if r.tongue == 1 else 0) + 1): out[ty][min(W - 1, tx + 1 + i)] = 't'
-        if r.tongue == 2: out[ty - 1][min(W - 1, tx + 4)] = 't'
+        for i in range(r.tongue * 2 - (1 if r.tongue == 1 else 0) + 1): out[ty][min(W - 2, tx + 1 + i)] = 't'
+        if r.tongue == 2: out[ty - 1][min(W - 2, tx + 4)] = 't'
     if r.lick == 1:   # the tongue curling up from the mouth toward the eye
         for (dx, dy) in ((1, 0), (2, -1), (2, -2), (1, -3)):
             out[ty + dy][min(W - 1, tx + dx)] = 't'
@@ -397,7 +399,7 @@ def face(r, name, out):
 def dropped_tail(name, phase):
     L = LIZARDS[name]; r = Rig('side')
     ys = [0, 1.5, 0, -1.2] if phase == 0 else [0, -1.2, 0.5, 1.5]
-    pts = [(12 + i * 6, 43 + ys[i]) for i in range(4)]
+    pts = [(12 + i * 6, 42 + ys[i]) for i in range(4)]
     r.tube(pts, 2.4, 0.6, 'tail')
     r.eye = (0, 0, 'none')
     out = [['.'] * W for _ in range(H)]
@@ -414,7 +416,7 @@ def dropped_tail(name, phase):
         for x in range(W):
             if r.g[y][x] is None and any(0 <= x + dx < W and 0 <= y + dy < H and r.g[y + dy][x + dx] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
                 out[y][x] = 'o'
-    out[43 + int(ys[0]) - 1][12] = 's'; out[43 + int(ys[0])][12] = 's'   # the broken end
+    out[42 + int(ys[0]) - 1][12] = 's'; out[42 + int(ys[0])][12] = 's'   # the broken end
     return [''.join(row) for row in out]
 
 # ---------------------------------------------------------------- the sheet
@@ -467,6 +469,8 @@ if __name__ == '__main__':
     assert len(SHEET) == len(set(SHEET))
     for n in names:
         for k in SHEET: assert len(rows(n, k)) == H and all(len(r) == W for r in rows(n, k)), (n, k)
+        for k in SHEET:   # nothing touches the frame's edge, so no outline is cut off
+            g = rows(n, k); assert not (g[0].strip('.') or g[-1].strip('.') or any(r[0] != '.' or r[-1] != '.' for r in g)), (n, k)
         save_png(f'{root}/build/lizard-{n}.png', strip([frame(n, k) for k in SHEET], gap=0), scale=1, bg=None)
         save_png(f'{root}/build/lizard-{n}_contact.png', contact(n), scale=4)
         print('wrote', f'{root}/build/lizard-{n}.png', len(SHEET), 'frames')
