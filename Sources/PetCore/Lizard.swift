@@ -55,6 +55,7 @@ public struct LizardState: PetState {
     public var huntAt: Double?
     public var dropX: Double?, dropY: Double?, dropGlass: Bool?   // a water droplet to lick
     public var lastCursorX: Double?, lastCursorY: Double?, cursorMovedAt: Double?
+    public var burstUntil: Double?, pauseUntil: Double?   // getting about in bursts: a quick dash of a few steps, then a dead stop
 }
 
 /// One leg of a lizard's way: crawl along `surface` to (x, y).
@@ -308,14 +309,27 @@ public struct LizardBrain: PetBrain {
     /// Crawls along its route. false: it's there (or has nowhere to go).
     mutating func travel(_ dt: Double, _ a: inout Activity, _ env: Environment) -> Bool {
         if let t = s.turnAt { if s.time - t < (s.turnLen ?? 0) { return true }; turnDone(env) }
-        guard var r = s.route, let leg = r.first else { s.route = nil; return false }
+        guard var r = s.route, let leg = r.first else { s.route = nil; s.burstUntil = nil; s.pauseUntil = nil; return false }
         if leg.surface != here {
             if leg.surface == "glass", !Self.glassColumnOK(leg.x, r.last(where: { $0.surface == "glass" })?.y ?? leg.y, env) {   // you got busy, or a window came: not now
                 s.route = nil; a.remaining = 0; return false
             }
             changeSurface(to: leg, env); return true
         }
-        let speed = (a.running == true && !calm ? Self.dashSpeed : Self.flat(here) ? Self.crawlSpeed : Self.walkSpeed) * (a.running == true ? 1 : sluggish)
+        var speed = (a.running == true && !calm ? Self.dashSpeed : Self.flat(here) ? Self.crawlSpeed : Self.walkSpeed) * (a.running == true ? 1 : sluggish)
+        // Lizards get about in bursts: a quick dash of a few steps, then a dead stop to look about. A creep up on a bug, a
+        // dash away and Reduce Motion stay steady.
+        if !calm && a.running != true && a.phase != "creep" {
+            if s.time < (s.pauseUntil ?? 0) { return true }
+            if let b = s.burstUntil, s.time >= b {   // the burst is over: freeze a moment (a quick lick of the air, now and then)
+                s.burstUntil = nil
+                s.pauseUntil = s.time + (day ? rand(0.4...1.2) : rand(0.8...2.0))
+                if rand(0...1) < 0.2 { s.lickUntil = s.time + 0.4 }
+                return true
+            }
+            if s.burstUntil == nil { s.burstUntil = s.time + rand(0.3...0.8) * (sluggish < 1 ? 0.6 : 1) }
+            speed *= 3
+        }
         let step = speed * dt
         if Self.flat(here) {
             let y = s.y ?? env.floorY, dx = leg.x - s.x, dy = leg.y - y, d = hypot(dx, dy)
@@ -332,6 +346,7 @@ public struct LizardBrain: PetBrain {
         }
         r.removeFirst()
         s.route = r.isEmpty ? nil : r
+        if r.isEmpty { s.burstUntil = nil; s.pauseUntil = nil }
         return !r.isEmpty
     }
 
@@ -387,7 +402,7 @@ public struct LizardBrain: PetBrain {
         var a = Activity(act: act, target: target, destX: nil, remaining: rand(span), started: s.time)
         if act == .sleep { a.remaining *= 1 + 1.5 * circ(env) }
         s.activity = a
-        s.route = nil
+        s.route = nil; s.burstUntil = nil; s.pauseUntil = nil
         let fy = env.floorY
         var dest: Leg?
         switch act {
@@ -785,6 +800,7 @@ public struct LizardBrain: PetBrain {
         }
         if s.route != nil {
             p.anim = .walk
+            if s.time < (s.pauseUntil ?? 0) { p.liz = lick ? tongue() : still(); return p }   // stopped dead between bursts
             p.liz = view == "back" ? .backWalk : view == "belly" ? .bellyWalk : .walk
             return p
         }

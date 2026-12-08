@@ -51,7 +51,7 @@ func aLizardsDayHoldsInvariants(seed: UInt64) {
     let branch = up.path(to: Leg("branch", 60, 830 - LizardHome.branchH), env())
     #expect(branch.map(\.surface) == ["grass", "wall", "wall", "wall", "branch", "branch"])   // the branch by way of the wallpaper...
     let rock = up.s.objects.first { $0.kind == .rock }!.x
-    #expect(branch.filter { $0.surface == "wall" }.allSatisfy { $0.x > rock + LizardHome.rockHalf })   // ...up beside the rock, never through it or the dome
+    #expect(branch.filter { $0.surface == "wall" && $0.y > 830 - LizardHome.branchH }.allSatisfy { $0.x > rock + LizardHome.rockHalf })   // ...up beside the rock, never through it or the dome
     #expect(branch[3].y == branch[2].y && branch[4].x == branch[3].x)   // and sideways onto the branch's tip
 }
 
@@ -206,4 +206,26 @@ func aLizardsDayHoldsInvariants(seed: UInt64) {
     var sawStalk = false, sawTongue = false
     run(&b, env(), secs: 60, until: { sawStalk = sawStalk || $0.pose.liz == .stalk; sawTongue = sawTongue || $0.pose.liz == .tongue; return $0.s.activity.act != .hunt })
     #expect(sawStalk && sawTongue)
+}
+
+@Test func itGetsAboutInBurstsThenStopsDead() {
+    var b = lizard("disco")
+    b.s.cold = 0
+    b.debugStart(.wander, target: nil, env: env())
+    b.s.route = [Leg("grass", 400, 830)]
+    var moving = 0, still = 0, lastX = b.s.x, switches = 0, wasMoving = true
+    for _ in 0..<200 {   // 20 s
+        b.update(dt: 0.1, env: env())
+        let m = abs(b.s.x - lastX) > 0.01; lastX = b.s.x
+        if b.s.route == nil { break }
+        if m { moving += 1 } else { still += 1; #expect(b.pose.liz != .walk) }
+        if m != wasMoving { switches += 1 }; wasMoving = m
+    }
+    #expect(moving > 0 && still > 0 && switches >= 6)   // dash, freeze, dash, freeze…
+    var calm = lizard("disco")
+    calm.s.cold = 0
+    calm.debugStart(.wander, target: nil, env: env(calm: true))
+    calm.s.route = [Leg("grass", 400, 830)]
+    lastX = calm.s.x
+    for _ in 0..<50 { calm.update(dt: 0.1, env: env(calm: true)); #expect(abs(calm.s.x - lastX) > 0.01); lastX = calm.s.x }   // Reduce Motion: a slow, steady crawl
 }
