@@ -145,7 +145,11 @@ extension World {
         }()
         guard let prey = brain.prey, !prey.caught else { if !l.isHidden { l.isHidden = true }; return }
         if l.isHidden { l.isHidden = false }
-        let art = prey.kind == .moth ? (Int(t * 10) % 2 == 0 ? "mothA" : "mothB") : (Int(t * 8) % 2 == 0 ? "beetleA" : "beetleB")
+        let art = switch prey.kind {
+        case .moth: Int(t * 10) % 2 == 0 ? "mothA" : "mothB"
+        case .beetle: Int(t * 8) % 2 == 0 ? "beetleA" : "beetleB"
+        case .butterfly: Int(t * 7) % 2 == 0 ? "butterflyA" : "butterflyB"   // a cat's
+        }
         let (img, size) = ObjectSprite.image(id: art, kind: art)
         if l.bounds.size != size { l.bounds = CGRect(origin: .zero, size: size) }
         if l.contents as! CGImage? !== img { l.contents = img }
@@ -305,6 +309,6 @@ extension World {
     // MARK: - Debug menu
 
     func testFlyToWindow() { let e = environment(); brain.withBird { $0.debugFlyToWindow(env: e) }; render() }
-    func testWindowClosed() { let e = environment(); brain.withBird { $0.debugWindowClosed(env: e) }; render() }
+    func testWindowClosed() { let e = environment(); brain.withBird { $0.debugWindowClosed(env: e) }; brain.withCat { $0.debugWindowClosed(env: e) }; render() }
     func testHunt() { brain.withBird { $0.s.needs.hunger = max($0.s.needs.hunger, 0.6) }; test(.hunt, nil) }   // a rustle in the floor: it eats
 }

@@ -979,6 +979,12 @@ public struct CatBrain: PetBrain {
         s.activity = Activity(act: .climb, target: nil, destX: nil, remaining: 60, started: s.time)
     }
 
+    /// Debug menu: behave as if the window it's on was just closed (it falls).
+    public mutating func debugWindowClosed(env: Environment) {
+        guard s.flight == nil, windowID(s.perch) != nil else { return }
+        catFall(env)
+    }
+
     /// Debug menu: the box turns up now (big, small or tipped), and the cat goes to investigate.
     public mutating func debugBox(_ style: CatBox.Style, env: Environment) {
         s.nextBoxAt = s.time; s.box = nil

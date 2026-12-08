@@ -13,7 +13,8 @@ import QuartzCore
     var swingLayer: CALayer?, bellLayer: CALayer?, holeLayer: CALayer?   // a bird's: its swing, its bell, its shadow in the birdhouse window and door
     var glowLayer: CALayer?, houseEnteredAt: CFTimeInterval?             // the birdhouse window's evening lamp
     var glintLayer: CALayer?, lanternLayer: CALayer?, preyLayer: CALayer?   // an owl's: its eyes glinting in the knothole, its lantern, its prey
-    var windows: [Win] = [], windowsAt: CFTimeInterval = 0              // other apps' windows, polled for a bird
+    var windows: [Win] = [], windowsAt: CFTimeInterval = 0              // other apps' windows, polled for a bird or a cat
+    var catLayers: [String: CALayer] = [:]   // a cat's: its cubby front, wand, box, dust, tail poke and paws
     let zzzLayer = CALayer()   // z's that puff up now and then while asleep, animated by Core Animation
     var bedRims: [String: CALayer] = [:]
     var screenFrame: NSRect, floorY: CGFloat, minX: CGFloat, maxX: CGFloat
@@ -62,7 +63,7 @@ import QuartzCore
 
         // LC_PET=mango picks the pet for this run only (testing); a pet this build doesn't know falls back to Ollie
         let pet = ProcessInfo.processInfo.environment["LC_PET"] ?? UserDefaults.standard.string(forKey: "dog") ?? "ollie"
-        DogSprite.dog = (DogSprite.dogs + DogSprite.birds + DogSprite.owls).contains { $0.0 == pet } ? pet : "ollie"
+        DogSprite.dog = (DogSprite.dogs + DogSprite.birds + DogSprite.owls + DogSprite.cats).contains { $0.0 == pet } ? pet : "ollie"
         brain = Self.loadBrain(DogSprite.dog, home: nil, minX: Double(g.minX), maxX: Double(g.maxX))
 
         panel = DesktopPanel(frame: g.frame, onTop: onTop)
@@ -160,11 +161,16 @@ import QuartzCore
 
     /// A dog's saved life, or a newly adopted one (new hidden personality) living in the same home. The home is tidied either way.
     static func loadBrain(_ dog: String, home: [PetObject]?, minX: Double, maxX: Double) -> Pet {
-        let species: Species = DogSprite.isOwl ? .owl : DogSprite.isBird ? .bird : .dog
+        let species: Species = DogSprite.isOwl ? .owl : DogSprite.isBird ? .bird : DogSprite.isCat ? .cat : .dog
         var b: Pet
         if let saved = Pet.load(dog, species: species) {
             b = saved.pet
             b.resume(afterOffline: Date().timeIntervalSince(saved.savedAt))
+        } else if DogSprite.isCat {   // a new cat arrives at its own tree
+            b = Pet(seed: UInt64.random(in: 1...UInt64.max), species: .cat)
+            b.withCat { $0.adoptCat(dog) }
+            b.objects = catHome(minX: minX, maxX: maxX)
+            b.x = minX + 220
         } else if DogSprite.isBird {   // a new bird arrives at its own tree (an owl at its oak)
             b = Pet(seed: UInt64.random(in: 1...UInt64.max), species: species)
             b.objects = DogSprite.isOwl ? owlHome(maxX: maxX) : birdHome(maxX: maxX)
@@ -182,6 +188,7 @@ import QuartzCore
 
     /// Keeps the home inside the floor: a dog's tidied round its kennel, a bird's tree pinned at the right end.
     static func tidy(_ objects: inout [PetObject], minX: Double, maxX: Double) {
+        if DogSprite.isCat { repairCatHome(&objects, minX: minX, maxX: maxX); return }
         if DogSprite.isOwl { repairOwlHome(&objects, maxX: maxX); return }
         if DogSprite.isBird { repairBirdHome(&objects, maxX: maxX); return }
         repairHome(&objects, minX: minX, maxX: maxX) { Double(ObjectSprite.image(id: $0.id, kind: $0.kind.rawValue).1.width) / 2 }
@@ -191,17 +198,18 @@ import QuartzCore
     func switchDog(to dog: String) {
         guard dog != DogSprite.dog else { return }
         save()
-        let wasBird = DogSprite.isBird, wasOwl = DogSprite.isOwl
+        let wasBird = DogSprite.isBird, wasOwl = DogSprite.isOwl, wasCat = DogSprite.isCat
         let home = brain.objects
         DogSprite.dog = dog
         UserDefaults.standard.set(dog, forKey: "dog")
-        brain = Self.loadBrain(dog, home: wasBird == DogSprite.isBird && wasOwl == DogSprite.isOwl ? home : nil, minX: Double(minX), maxX: Double(maxX))   // a new dog moves into the old dog's home
+        let sameKind = wasBird == DogSprite.isBird && wasOwl == DogSprite.isOwl && wasCat == DogSprite.isCat
+        brain = Self.loadBrain(dog, home: sameKind ? home : nil, minX: Double(minX), maxX: Double(maxX))   // a new dog moves into the old dog's home
         spriteKey = ""; dogOrigin = CGPoint(x: -1, y: -1); dogTilt = 0
         dogLayer.setAffineTransform(.identity)
         dogLayer.bounds = CGRect(origin: .zero, size: DogSprite.size)
-        if wasBird != DogSprite.isBird || wasOwl != DogSprite.isOwl {   // another species: rebuild the home's layers
-            for l in Array(objectLayers.values) + Array(bedRims.values) + [kennelFront, swingLayer, bellLayer, holeLayer, glowLayer, glintLayer, lanternLayer, preyLayer].compactMap({ $0 }) { l.removeFromSuperlayer() }
-            objectLayers = [:]; objectArt = [:]; bedRims = [:]; kennelFront = nil; swingLayer = nil; bellLayer = nil; holeLayer = nil; glowLayer = nil; glintLayer = nil; lanternLayer = nil; preyLayer = nil
+        if !sameKind {   // another species: rebuild the home's layers
+            for l in Array(objectLayers.values) + Array(bedRims.values) + Array(catLayers.values) + [kennelFront, swingLayer, bellLayer, holeLayer, glowLayer, glintLayer, lanternLayer, preyLayer].compactMap({ $0 }) { l.removeFromSuperlayer() }
+            objectLayers = [:]; objectArt = [:]; bedRims = [:]; catLayers = [:]; kennelFront = nil; swingLayer = nil; bellLayer = nil; holeLayer = nil; glowLayer = nil; glintLayer = nil; lanternLayer = nil; preyLayer = nil
         }
         render()
     }
@@ -310,7 +318,7 @@ import QuartzCore
         // kCGAnyInputEventType: seconds since any keyboard/mouse input. Needs no permission.
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
         let onScreen = c.x >= 0 && c.x <= screenW
-        if DogSprite.isBird { return birdEnvironment(cursor: c, idle: idle, hour: clockHour) }
+        if DogSprite.isBird || DogSprite.isCat { return birdEnvironment(cursor: c, idle: idle, hour: clockHour) }   // cats get about the desktop too
         return Environment(minX: Double(minX), maxX: Double(maxX),
                            hour: clockHour,
                            userIdle: idle,
@@ -369,6 +377,7 @@ import QuartzCore
         if now < blinkUntil { interval = min(interval, blinkUntil - now + 0.01) }
         if p.hidden { interval = 1.0 }                      // inside the kennel: nothing to draw
         if DogSprite.isBird { interval = birdInterval(p, else: interval) }
+        if DogSprite.isCat { interval = catInterval(p, else: interval) }
         if p.twitch { interval = 1.0 / 8 }                  // dreaming: paddling paws
         if isHidden || occluded { interval = 1.0 }
         if ProcessInfo.processInfo.isLowPowerModeEnabled { interval = max(interval, 1.0 / 10) }
@@ -440,6 +449,7 @@ import QuartzCore
 
     func render(_ p: Pose) {
         if DogSprite.isBird { renderBird(p); return }
+        if DogSprite.isCat { renderCat(p); return }
         let r = dogRect(p)
         lastPose = p; lastRect = r
         let t = CACurrentMediaTime()

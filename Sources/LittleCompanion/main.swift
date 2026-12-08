@@ -28,7 +28,7 @@ app.run()
         menu.addItem(readOnlyNote)
         let pets = menu.addItem(withTitle: "Change pet", action: nil, keyEquivalent: "")
         let species = NSMenu()
-        for (title, list) in [("Dogs", DogSprite.dogs), ("Birds", DogSprite.birds), ("Owls", DogSprite.owls)] {   // Change pet ▸ Dogs / Birds / Owls ▸ …
+        for (title, list) in [("Dogs", DogSprite.dogs), ("Birds", DogSprite.birds), ("Owls", DogSprite.owls), ("Cats", DogSprite.cats)] {   // Change pet ▸ Dogs / Birds / Owls / Cats ▸ …
             let group = NSMenu()
             for (id, name, kind) in list {
                 let item = group.addItem(withTitle: "\(name) — \(kind)", action: #selector(pickDog(_:)), keyEquivalent: "")
@@ -50,7 +50,13 @@ app.run()
                                  ("Test (bird): fly to a window", #selector(testFlyToWindow)), ("Test (bird): pretend its window closed", #selector(testWindowClosed)),
                                  ("Test (bird): swing", #selector(testSwing)), ("Test (bird): ring the bell", #selector(testBell)),
                                  ("Test (bird): splash", #selector(testSplash)), ("Test (bird): sleep in the birdhouse", #selector(testHouseSleep)),
-                                 ("Test (owl): hunt (eats)", #selector(testHunt)), ("Test (owl): play with the toy mouse", #selector(testToyMouse)), ("Test (owl): hoot", #selector(testHoot)), ("Test (owl): bat the pinecone", #selector(testPinecone))] {
+                                 ("Test (owl): hunt (eats)", #selector(testHunt)), ("Test (owl): play with the toy mouse", #selector(testToyMouse)), ("Test (owl): hoot", #selector(testHoot)), ("Test (owl): bat the pinecone", #selector(testPinecone)),
+                                 ("Test (cat): onto a window", #selector(testCatWindow)), ("Test (cat): a big box", #selector(testBoxBig)),
+                                 ("Test (cat): a small box", #selector(testBoxSmall)), ("Test (cat): a tipped box", #selector(testBoxTipped)),
+                                 ("Test (cat): knead", #selector(testKnead)), ("Test (cat): scratch the post", #selector(testScratch)),
+                                 ("Test (cat): the feather wand", #selector(testWand)), ("Test (cat): carry a toy up high", #selector(testCarryUp)),
+                                 ("Test (cat): a butterfly", #selector(testButterfly)), ("Test (cat): go up high", #selector(testClimb)),
+                                 ("Test (cat): into the cubby", #selector(testCubby)), ("Test (cat): snub", #selector(testSnub))] {
                 menu.addItem(withTitle: title, action: sel, keyEquivalent: "").target = self
             }
             menu.addItem(.separator())
@@ -113,7 +119,7 @@ app.run()
 
     @objc func testBall() { world?.test(.play, "ball") }
     @objc func testPlush() { world?.test(.play, "plush") }
-    @objc func testKennel() { world?.test(.kennel, DogSprite.isBird ? "house" : "kennel") }
+    @objc func testKennel() { world?.test(.kennel, DogSprite.isBird ? "house" : DogSprite.isCat ? "cubby" : "kennel") }
     @objc func testFlyToWindow() { world?.testFlyToWindow() }
     @objc func testWindowClosed() { world?.testWindowClosed() }
     @objc func testSwing() { world?.test(.swing) }
@@ -133,4 +139,16 @@ app.run()
     @objc func testTrip() { world?.testFall(tumble: false) }
     @objc func testTumble() { world?.testFall(tumble: true) }
     @objc func testBusy() { world?.forceBusy.toggle() }
+    @objc func testCatWindow() { world?.testCatOnWindow() }
+    @objc func testBoxBig() { world?.testBox(.big) }
+    @objc func testBoxSmall() { world?.testBox(.small) }
+    @objc func testBoxTipped() { world?.testBox(.tipped) }
+    @objc func testKnead() { world?.test(.knead, "top") }
+    @objc func testScratch() { world?.test(.scratch) }
+    @objc func testWand() { world?.test(.play, "wand") }
+    @objc func testCarryUp() { world?.test(.carry, "crinkle") }
+    @objc func testButterfly() { world?.test(.hunt) }
+    @objc func testClimb() { world?.test(.climb) }
+    @objc func testCubby() { world?.test(.sleep, "cubby") }
+    @objc func testSnub() { world?.test(.snub) }
 }
