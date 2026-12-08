@@ -17,7 +17,7 @@ PAL = {
     'w': '#C98F5A', 'W': '#8A5A32', 'l': '#F2E9D8',                   # wand stick, its dark side, string
     'b': '#4FA3C8', 'B': '#8FD0E8', 'd': '#2F6F9A', 'e': '#E0893C',   # feather
     'y': '#F2C14E', 'Y': '#C99A2E', 'x': '#2A2228',                   # butterfly wings, body
-    'p': '#D3C4AC', 'P': '#B3A188',                                   # dust
+    'p': '#D3C4AC', 'P': '#B3A188', 'D': '#9E8E76',                   # dust and its edge
 }
 
 class Grid:
@@ -76,7 +76,7 @@ def cubby_front():
 
 def wand_swing(dx):
     """The feather wand on its string, swung dx pixels (-2, 0, 2); 12 wide, the string hangs from (6, 0)."""
-    g = Grid(12, 30)
+    g = Grid(12, 32)
     g.path([(6, 0), (6 + dx, 21)], 'l')
     feather(g, 6 + dx - 4, 20)
     return g.outline(skip=('l',))
@@ -117,21 +117,22 @@ def grids():
 KEYS = {}
 
 def feather(t, x, y):                    # a pom-pom with two feathers fanning out under it
-    for dy, row in enumerate(['  ee  ', ' eYYe ', '  ee  ', ' b  d ', 'bB  Bd', 'bB  Bd', 'b    d']):
+    for dy, row in enumerate(['   ee   ', '  eYYe  ', '   ee   ', '  r  m  ', ' rR  Rm ', 'rR    Rm', 'rR    Rm', 'r      m']):   # two warm pink feathers fanning apart
         for dx, k in enumerate(row):
-            if k != ' ': t.put(x + 1 + dx, y + 1 + dy, k)
+            if k != ' ': t.put(x + dx, y + 1 + dy, k)
 
 def cubby_mask(x, y):
     hx, hy, rx, ry = TREE['hole']
     return ((x + .5 - hx) / rx) ** 2 + ((y + .5 - hy) / ry) ** 2 <= 1
 
-def yarn(rot=0):
-    g = Grid(10, 10)
-    g.ell(5, 5, 4.6, 4.6, 'r')
-    g.ell(4, 4, 2.6, 2.4, 'R', only='r')
-    g.ell(6.5, 7, 2.4, 1.8, 'm', only='r')
-    for y in range(10):                                                 # wrapped strands as diagonal bands; rot turns them as it rolls
-        for x in range(10):
+def yarn(rot=0, n=10):                    # n: its size (8 for one held in a mouth)
+    g = Grid(n, n)
+    k = n / 10
+    g.ell(n / 2, n / 2, 4.6 * k, 4.6 * k, 'r')
+    g.ell(4 * k, 4 * k, 2.6 * k, 2.4 * k, 'R', only='r')
+    g.ell(6.5 * k, 7 * k, 2.4 * k, 1.8 * k, 'm', only='r')
+    for y in range(n):                                                  # wrapped strands as diagonal bands; rot turns them as it rolls
+        for x in range(n):
             if g.g[y][x] in ('r', 'R') and (x + y + rot) % 3 == 0: g.put(x, y, 'm' if g.g[y][x] == 'r' else 'r')
     return g.outline('M')
 
@@ -157,18 +158,23 @@ def wand():
     return g.outline(skip=('l',))
 
 def bug(frame=0):
-    g = Grid(9, 7)
-    wings = ['.x...x.', 'yy.x.yy', 'yYyxyYy', '.yyxyy.', '.y.x.y.'] if frame == 0 else ['..x.x..', '..yxy..', '..YxY..', '..yxy..', '...x...']
+    g = Grid(9, 10)
+    # a big fore wing and a smaller hind wing each side (a notch between), pale blue, antennae: a butterfly, not a bee
+    wings = (['.x...x.', '..x.x..', 'BB.x.BB', 'BBBxBBB', 'BbBxBbB', '.b.x.b.', '.bbxbb.', '..b.b..'] if frame == 0 else
+             ['.x...x.', '..x.x..', '..BxB..', '..BxB..', '..bxb..', '...x...', '..bxb..', '.......'])
     for y, row in enumerate(wings):
         for x, k in enumerate(row):
             if k != '.': g.put(x + 1, y + 1, k)
-    return g.outline('x')
+    return g.outline('d')
 
 def dust(frame=0):
     g = Grid(20, 6)
     for cx, r in ((4, 2.2), (9, 2.8), (15, 2.2)) if frame == 0 else ((2, 1.6), (9, 2.0), (17, 1.6)):
         g.ell(cx + (0 if frame == 0 else (-1 if cx < 9 else 1)), 3.2, r + 1, r, 'p')
     g.ell(9, 4, 6, 1.4, 'P', only='p')
+    edge = [(x, y) for y in range(g.h) for x in range(g.w) if g.g[y][x] is None and any(   # a soft edge below and at the sides (none on top)
+        0 <= x + dx < g.w and 0 <= y + dy < g.h and g.g[y + dy][x + dx] in ('p', 'P') for dx, dy in ((1, 0), (-1, 0), (0, -1)))]
+    for x, y in edge: g.g[y][x] = 'D'
     return g
 
 # --- mock-up scenes -----------------------------------------------------------------------------

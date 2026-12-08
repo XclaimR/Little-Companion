@@ -11,13 +11,15 @@ W, H, FLOOR = 48, 36, 33   # last filled row of a standing paw; the outline sits
 CATS = {
     'miso':   dict(kind='orange tabby', pat='tabby', pal=dict(b='#E08A3C', l='#F2AE62', s='#B8662A', d='#8F4E22', p='#A8521E', q='#A8521E',
                    w='#F6DDB4', x='#E08A3C', o='#4A2814', y='#B4C84A', k='#1C1410', n='#E07F86', e='#EBA3A3')),
-    'inky':   dict(kind='tuxedo', pat='tuxedo', pal=dict(b='#33303A', l='#4C4856', s='#24222A', d='#1C1A21', p='#33303A', q='#33303A',
-                   w='#F2EEE6', x='#33303A', o='#121016', y='#E8C24A', k='#121016', n='#D98A92', e='#C98A92')),
+    'inky':   dict(kind='tuxedo', pat='tuxedo', pal=dict(b='#3A3644', l='#5A5566', s='#2A2731', d='#25222B', p='#3A3644', q='#3A3644',
+                   w='#F2EEE6', x='#3A3644', o='#121016', y='#E8C24A', k='#121016', n='#D98A92', e='#C98A92')),
     'clover': dict(kind='calico', pat='calico', pal=dict(b='#F4EEE4', l='#FCF8F0', s='#D8CEBE', d='#BDB2A0', p='#E0893C', q='#3A3438',
                    w='#F4EEE4', x='#F4EEE4', o='#3E3530', y='#D4943A', k='#1C1410', n='#E8949A', e='#EBA8AA')),
     'earl':   dict(kind='Siamese', pat='points', pal=dict(b='#EADCC4', l='#F6EEDE', s='#CDBB9C', d='#4A362A', p='#EADCC4', q='#EADCC4',
-                   w='#F2E8D6', x='#5A4234', o='#33241B', y='#6AA6E0', k='#1C1410', n='#4A362A', e='#C79A8E')),
+                   w='#F2E8D6', x='#6A4E3E', o='#33241B', y='#6AA6E0', k='#1C1410', n='#4A362A', e='#8E6A5E', X='#8E7262')),
 }
+
+for _c in CATS.values(): _c['pal']['g'] = '#F2C14E'   # a butterfly's wing (peeking out from cupped paws)
 
 def hsh(x, y): return ((x * 73856093) ^ (y * 19349663)) >> 3
 
@@ -114,6 +116,8 @@ def build(pose):
         r.head(31, 27, eyes='shut', ears=-1)
     elif pose in NEW_BUILDERS:
         NEW_BUILDERS[pose](r)
+    elif pose in EXTRA:
+        EXTRA[pose](r)
     elif pose in WALK:
         cat_walk(r, WALK.index(pose))
     elif pose in VARIANTS:                                                     # an existing pose with other eyes
@@ -143,14 +147,15 @@ def _stand_base(r, tail, tail_r=1.25, eyes='open', ears=0):
     r.ell(30, 19, 3.6, 4.4, 'chest')
     r.head(36, 14, eyes=eyes, ears=ears)
 
-def knead(up):                      # lying with the chest raised, front paws pressing straight down under it in turns, eyes shut
+def knead(up):                      # lying with the chest raised, front paws pressing in front of it in turns, eyes shut
     def f(r):
         r.line([(11, 31), (6, 32), (3, 31)], 1.2, 'tail')
         r.ell(18, 28.5, 8.5, 4.8, 'body')
-        r.leg([(28, 25), (28.5, 30 if up == 'far' else FLOOR)], 1.2, 'far')
+        r.leg([(29, 25), (32, 27), (33, 29)] if up == 'far' else [(29, 25), (33, FLOOR)], 1.2, 'far')
         r.ell(24, 25.5, 6, 5, 'body')
         r.ell(28, 23, 3.6, 5, 'chest')
-        r.leg([(31, 25), (31.5, 30 if up == 'near' else FLOOR)], 1.4)
+        r.leg([(31, 25), (34, 27), (35, 29)] if up == 'near' else [(31, 25), (35, FLOOR)], 1.4)   # the lifted paw, wrist bent
+        if up != 'near': r.ell(35.5, FLOOR - 0.2, 2.2, 0.9, 'leg')                                # toes spread on the pressing paw
         r.head(33, 16, eyes='shut')
     return f
 
@@ -171,29 +176,33 @@ def belly(swat):                    # on its back, paws up; swat: one paw bats a
         r.head(36, 28, eyes='half', ears=1)
     return f
 
-def scratch(down):                  # up on the hind legs, claws in the post (the post is at the right edge)
+def scratch(phase):                 # up on the hind legs, claws in the post (at the right edge); paws pull down in turns
     def f(r):
+        near_hi = phase == 0
         r.line([(14, 28), (9, 30), (5, 28), (4, 25)], 1.25, 'tail')
         r.leg([(17, 27), (18, FLOOR)], 1.4, 'far')
-        r.leg([(30, 13), (38, 9 + down)], 1.2, 'far')
-        r.line([(18, 26), (29, 15)], 4.4, 'body')
-        r.ell(17, 27, 4.6, 4.8, 'body')
+        r.leg([(30, 14), (38, 13 if near_hi else 8)], 1.1, 'far')
+        r.line([(18, 26), (24, 20)], 4.6, 'body')        # a body that tapers to the shoulders, not a tube
+        r.line([(24, 20), (29, 15)], 3.6, 'body')
+        r.ell(17, 27, 4.8, 5, 'body')
         r.leg([(19, 28), (21, FLOOR)], 1.6)
-        r.ell(29, 15, 3.2, 3.6, 'chest')
-        r.head(32, 9, ears=-1, eyes='half')
-        r.leg([(30, 16), (39, 12 + down)], 1.4)
+        r.ell(29, 15.5, 2.8, 3.2, 'chest')
+        r.head(32, 9 if near_hi else 10, ears=-1, eyes='half')
+        r.leg([(30, 16), (39, 9 if near_hi else 14)], 1.4)
     return f
 
-def puff(r):                        # startled: arched back, bottle-brush tail, ears back, wide eyes
-    r.leg([(13, 22), (12, FLOOR)], 1.4, 'far')
-    r.leg([(30, 22), (31, FLOOR)], 1.2, 'far')
+def puff(r):                        # startled: an arched back, stiff legs on tiptoe, fur on end, ears back, wide eyes
+    r.leg([(14, 22), (13, FLOOR)], 1.4, 'far')
+    r.leg([(30, 21), (31, FLOOR)], 1.2, 'far')
     r.line([(11, 17), (9, 11), (9, 5), (10, 3)], 2.3, 'tail')
-    r.ell(21, 17.5, 10.5, 5.6, 'body')
-    r.ell(14, 20, 4.5, 5, 'body')
-    r.leg([(15, 22), (14, FLOOR)], 1.5)
+    r.line([(13, 22), (17, 14), (25, 13), (29, 19)], 4.6, 'body')
+    for x in range(14, 30, 2):                                    # bristling fur along the arch
+        top = min((y for y in range(H) if r.g[y][x]), default=None)
+        if top: r.put(x, top - 1, 'body')
+    r.leg([(15, 23), (15, FLOOR)], 1.5)
     r.leg([(28, 22), (29, FLOOR)], 1.3)
-    r.ell(30, 19, 3.6, 4.4, 'chest')
-    r.head(36, 15, eyes='wide', ears=-1)
+    r.ell(30, 19.5, 3.4, 4.2, 'chest')
+    r.head(36, 17, eyes='wide', ears=-1)
 
 def flick(tip):                     # annoyed: tail held low, the tip flicking
     def f(r): _stand_base(r, [(12, 20), (6, 22), (3, 20 + tip), (2, 17 + 2 * tip)], ears=-1)
@@ -212,16 +221,16 @@ def leap(dy):                       # stretched out in the air (dy lowers it int
         r.leg([(30, 18 + dy), (37, 21 + dy), (41, 21 + dy)], 1.3)
     return f
 
-def gather(r):                      # the gathered half of a gallop: legs bunched under, back arched
-    r.line([(11, 21), (5, 18), (2, 15)], 1.25, 'tail')
-    r.leg([(15, 24), (20, FLOOR)], 1.4, 'far')
-    r.leg([(27, 24), (22, FLOOR - 1)], 1.2, 'far')
-    r.ell(21, 21, 9.5, 4.8, 'body')
-    r.ell(14, 22, 4.4, 4.6, 'body')
-    r.leg([(16, 25), (23, FLOOR)], 1.5)
-    r.ell(29, 21, 3.4, 4, 'chest')
-    r.head(35, 16, ears=-1)
-    r.leg([(28, 24), (25, FLOOR)], 1.3)
+def gather(r):                      # the gathered half of a gallop: legs bunched under, not crossing; back arched
+    r.line([(11, 20), (5, 17), (2, 14)], 1.25, 'tail')
+    r.leg([(15, 23), (19, 28), (20, FLOOR - 1)], 1.3, 'far')
+    r.leg([(27, 23), (24, 28), (23, FLOOR)], 1.15, 'far')
+    r.ell(21, 19.5, 9.5, 4.8, 'body')
+    r.ell(14, 21, 4.4, 4.6, 'body')
+    r.leg([(16, 24), (20, 29), (21, FLOOR)], 1.5)
+    r.ell(29, 20.5, 3.4, 4, 'chest')
+    r.head(35, 15.5, ears=-1)
+    r.leg([(28, 23), (26, 28), (25.5, FLOOR)], 1.3)
 
 def pounce(r):                      # landing: front paws pinning the floor, rump still high
     r.line([(12, 14), (7, 10), (5, 6)], 1.25, 'tail')
@@ -234,38 +243,53 @@ def pounce(r):                      # landing: front paws pinning the floor, rum
     r.head(36, 25, ears=1)
     r.leg([(30, 26), (39, FLOOR)], 1.4)
 
-def climb(r):                       # going up the side edge of a window (the edge is at the right)
-    r.line([(30, 30), (27, 33), (26, 35)], 1.25, 'tail')
-    r.leg([(33, 29), (40, 31)], 1.4, 'far')
-    r.leg([(34, 15), (40, 11)], 1.2, 'far')
-    r.ell(32, 22, 4.4, 8.5, 'body')
-    r.ell(32, 28, 4.6, 4.4, 'body')
-    r.ell(34, 16, 3, 3.6, 'chest')
-    r.head(34, 9.5)
-    r.leg([(34, 29), (41, 28)], 1.6)
-    r.leg([(35, 17), (41, 15)], 1.4)
+def climb(reach=0):                 # up the side edge of a window (the edge is at the right): stretched long, paws reaching in turns
+    def f(r):
+        r.line([(30, 29), (29, 33), (29, 35)], 1.25, 'tail')             # hanging straight down
+        r.leg([(33, 28), (36, 30), (40, 29)] if reach == 0 else [(33, 29), (40, 33)], 1.4, 'far')
+        r.leg([(34, 16), (40, 11)] if reach == 0 else [(34, 14), (39, 8), (40, 5)], 1.15, 'far')
+        r.ell(32.5, 21, 3.8, 9.5, 'body')
+        r.ell(32, 28, 4.4, 4, 'body')
+        r.ell(34, 15, 2.8, 3.4, 'chest')
+        r.head(34, 9)
+        r.leg([(34, 28), (40, 33)] if reach == 0 else [(34, 28), (37, 31), (41, 30)], 1.6)
+        r.leg([(35, 15), (39, 9), (41, 5)] if reach == 0 else [(35, 16), (41, 12)], 1.4)
+    return f
 
-def hang(r):                        # came up short: front paws hooked over the edge (top right), back legs scrabbling
-    r.line([(26, 29), (21, 33), (18, 34)], 1.25, 'tail')
-    r.leg([(31, 13), (36, 7), (39, 4)], 1.2, 'far')
-    r.leg([(27, 29), (25, 34)], 1.3, 'far')
-    r.ell(29, 21, 4.4, 8, 'body')
-    r.ell(28, 27, 4.4, 4, 'body')
-    r.ell(31, 15, 3, 3.4, 'chest')
-    r.head(33, 10, eyes='wide', ears=-1)
-    r.leg([(29, 29), (33, 33)], 1.5)
-    r.leg([(33, 15), (38, 8), (42, 4)], 1.4)
+def hang(kick=0):                   # came up short: front paws hooked over the edge (top right), back legs scrabbling
+    def f(r):
+        r.line([(26, 29), (21, 33), (18, 34)], 1.25, 'tail')
+        r.leg([(31, 13), (36, 7), (39, 4)], 1.2, 'far')
+        r.leg([(27, 29), (25, 34)] if kick == 0 else [(27, 29), (25, 30)], 1.3, 'far')
+        r.ell(29, 21, 4.4, 8, 'body')
+        r.ell(28, 27, 4.4, 4, 'body')
+        r.ell(31, 15, 3, 3.4, 'chest')
+        r.head(33, 10, eyes='wide', ears=-1)
+        r.leg([(29, 29), (33, 33)] if kick == 0 else [(29, 29), (31, 35)], 1.5)
+        r.leg([(33, 15), (38, 8), (42, 4)], 1.4)
+    return f
 
-def fall(r):                        # dropping: legs spread, ears back, eyes wide
-    r.line([(11, 18), (6, 12), (4, 8)], 1.25, 'tail')
-    r.leg([(14, 20), (9, 26)], 1.3, 'far')
-    r.leg([(30, 20), (36, 26)], 1.2, 'far')
-    r.ell(21, 18, 10, 4.4, 'body')
+def fall(r):                        # dropping: all four legs splayed out and down, tail straight up, eyes wide
+    r.line([(11, 16), (9, 10), (8, 4)], 1.25, 'tail')
+    r.leg([(14, 19), (12, 25), (12, 31)], 1.2, 'far')
+    r.leg([(30, 19), (35, 25), (36, 31)], 1.1, 'far')
+    r.ell(21, 16, 10, 4.4, 'body')
+    r.ell(14, 17, 4.2, 4.2, 'body')
+    r.ell(30, 15.5, 3.4, 3.6, 'chest')
+    r.head(36, 11, eyes='wide', ears=-1)
+    r.leg([(16, 19), (10, 25), (6, 30)], 1.4)
+    r.leg([(28, 19), (36, 24), (41, 29)], 1.3)
+
+def twist(r):                       # righting itself in the air: front half turned over and reaching down, hind legs still up
+    r.line([(12, 20), (7, 22), (5, 18)], 1.25, 'tail')
+    r.leg([(14, 18), (11, 12)], 1.2, 'far')
+    r.ell(21, 19, 10, 4.4, 'body')
     r.ell(14, 18.5, 4.2, 4.2, 'body')
-    r.leg([(16, 21), (12, 28)], 1.5)
-    r.leg([(28, 21), (33, 28)], 1.3)
-    r.ell(30, 17, 3.4, 3.6, 'chest')
-    r.head(36, 13, eyes='wide', ears=-1)
+    r.leg([(16, 17), (13, 11)], 1.4)
+    r.leg([(30, 21), (32, 27)], 1.1, 'far')
+    r.ell(30, 19, 3.4, 3.6, 'chest')
+    r.head(36, 14, eyes='wide')
+    r.leg([(29, 22), (31, 28)], 1.3)
 
 def splat(r):                       # a clumsy landing: flat on the belly, legs out
     r.leg([(14, 30), (6, 31)], 1.2, 'far')
@@ -281,14 +305,16 @@ def swat(r):                        # bug hunting: sitting up, one paw batting h
     r.head(28, 13)
     r.leg([(29, 22), (34, 16), (37, 9)], 1.5)
 
-def cup(r):                         # caught it: both paws cupped on the floor, head down peeking at them
-    r.line([(12, 32), (7, 33), (3, 31)], 1.2, 'tail')
-    r.ell(21, 27, 10, 5, 'body')
-    r.ell(15, 29, 5, 4.4, 'body')
-    r.leg([(28, 28), (38, FLOOR)], 1.2, 'far')
-    r.ell(29, 27, 3.4, 4, 'chest')
-    r.head(32, 23, ears=1)
-    r.leg([(29, 29), (37, FLOOR)], 1.4)
+def cup(r):                         # caught it: rump up, head down over the cupped paws, a wing tip peeking out
+    r.line([(12, 30), (7, 32), (3, 31)], 1.2, 'tail')
+    r.ell(15, 26, 5, 4.4, 'body')
+    r.line([(17, 26), (27, 29)], 4.0, 'body')
+    r.leg([(27, 29), (35, 31.5)], 1.2, 'far')
+    r.ell(29, 28.5, 3.2, 3.4, 'chest')
+    r.head(32, 25.5, ears=1)
+    r.leg([(28, 30), (36, 31.5)], 1.4)
+    r.ell(37, 31.5, 2.6, 1.6, 'leg')                   # the cupped paws: a little dome
+    r.put(40, 32, 'wing'); r.put(40, 31, 'wing')
 
 def snub(r):                        # "where were you": sitting with its back to you
     r.line([(28, 32), (34, 32), (37, 30), (37, 27)], 1.25, 'tail')
@@ -311,16 +337,17 @@ def front(eyes):                    # sitting facing you, both eyes on you; tail
         r.face = (24, 13, eyes); r.front = True
     return f
 
-def eat(head_y, eyes='open'):      # at a bowl (it sits in front, to the right): front legs straight, rump low, head dipped into it
+def eat(head_y, eyes='open'):      # at a bowl (in front, to the right): hind end crouched, shoulders up on straight front legs, head dipped in
     def f(r):
         r.line([(12, 31), (7, 32.5), (3, 32)], 1.2, 'tail')
-        r.leg([(27, 25), (29, FLOOR)], 1.2, 'far')
-        r.ell(19, 27.5, 8.5, 4.6, 'body')
-        r.ell(14, 29, 5, 4.2, 'body')
-        r.line([(22, 25.5), (29, 24.5)], 3.6, 'body')                    # shoulders up over the front legs
-        r.ell(30, 25, 3.2, 3.6, 'chest')
+        r.leg([(15, 28), (13, FLOOR)], 1.4, 'far')
+        r.leg([(27, 23), (28, FLOOR)], 1.2, 'far')
+        r.ell(15, 29, 5, 4.2, 'body')
+        r.line([(16, 27), (21, 25), (27, 22)], 4.2, 'body')
+        r.ell(29, 23, 3.2, 3.6, 'chest')
+        r.line([(30, 21), (33, 23)], 2.4, 'body')                        # the neck, dropping to the bowl
         r.head(35, head_y, eyes=eyes, ears=1)
-        r.leg([(28, 26), (30, FLOOR)], 1.4)
+        r.leg([(28, 24), (29, FLOOR)], 1.4)
     return f
 
 def sit_tail(tail):                 # the plain sit with another tail position (for the sitting tail loops)
@@ -334,14 +361,14 @@ QUIVER = [[(12, 20), (11, 13), (11, 7), (12, 4), (14, 3.5)], [(12, 20), (11, 13)
 
 NEW_BUILDERS = {
     'knead1': knead('far'), 'knead2': knead('near'), 'groom': groom, 'belly': belly(False), 'bellySwat': belly(True),
-    'scratch1': scratch(0), 'scratch2': scratch(3), 'puff': puff, 'flick1': flick(0), 'flick2': flick(3),
-    'leap': leap(0), 'pounce': pounce, 'runA': leap(6), 'runB': gather, 'climb': climb, 'hang': hang,
+    'scratch1': scratch(0), 'scratch2': scratch(1), 'puff': puff, 'flick1': flick(0), 'flick2': flick(3),
+    'leap': leap(0), 'pounce': pounce, 'runA': leap(6), 'runB': gather, 'climb': climb(0), 'hang': hang(0),
     'fall': fall, 'splat': splat, 'swat': swat, 'cup': cup, 'snub': snub,
     'front': front('open'), 'frontBlink': front('half'), 'frontShut': front('shut'),
     **{f'curl{i + 1}': sit_tail(t) for i, t in enumerate(CURL)},
     **{f'swish{i + 1}': sit_tail(t) for i, t in enumerate(SWISH)},
     **{f'greet{i + 1}': (lambda t: lambda r: _stand_base(r, t))(t) for i, t in enumerate(QUIVER)},
-    'eatA': eat(27), 'eatB': eat(28), 'drinkA': eat(28.5, 'half'), 'drinkB': eat(29, 'half'),
+    'eatA': eat(25), 'eatB': eat(26), 'drinkA': eat(26.5, 'half'), 'drinkB': eat(27, 'half'),
 }
 VARIANTS = {'standBlink': ('stand', 'shut'), 'alert': ('sit', 'wide'), 'blink': ('sit', 'half'), 'purr': ('loaf', 'shut'), 'peek': ('sleep', 'half')}   # wide-eyed (box pop-up, staring up), slow blink, purring loaf, one eye opens
 NEW_POSES = list(NEW_BUILDERS) + list(VARIANTS)
@@ -357,15 +384,16 @@ def regions(r, cat):
             if p is None: continue
             k = 'b'
             if p == 'far': k = 'd'
+            if p == 'wing': out[y][x] = 'g'; continue
             elif p in ('chest', 'muzzle'): k = 'w' if pat in ('tuxedo', 'calico', 'tabby') else 'b'
             if p not in ('far',) and k == 'b':
-                if not filled(x, y - 1): k = 'l'
+                if not filled(x, y - 1) or (pat == 'tuxedo' and p != 'chest' and not filled(x - 1, y)): k = 'l'   # dark coats: a rim of light on the back too
                 elif not filled(x, y + 2) and p in ('body', 'tail', 'leg', 'head'): k = 's'
             # markings
             if pat == 'tabby' and k in 'bls' and p in ('body', 'head', 'tail', 'leg'):
                 if p == 'tail' and (x + y) % 3 == 0: k = 'p'
                 elif p == 'body' and (x + y // 3) % 4 == 0 and y < 26: k = 'p'
-                elif p == 'leg' and y % 3 == 0: k = 'p'
+                elif p == 'leg' and y % 3 == 0 and y < FLOOR - 5: k = 'p'   # stripes stay up on the thigh: none crawling down moving legs
                 elif p == 'head' and y <= hy - 2 and x in (hx - 2, hx, hx + 2) and (x + y) % 2 == 0: k = 'p'
             if pat == 'tuxedo' and p == 'leg' and (y >= FLOOR - 2 or r.near_paw(x, y, 2.6)): k = 'w'
             if pat == 'calico' and k in 'bls' and p in ('body', 'head', 'tail', 'ear'):
@@ -378,9 +406,11 @@ def regions(r, cat):
                 if p in ('ear', 'tail', 'leg') and (p != 'leg' or y >= FLOOR - 5): k = 'x'
                 if p == 'far' and y >= FLOOR - 5: k = 'x'
                 if p in ('leg', 'far') and r.near_paw(x, y, 4.5): k = 'x'
-                if getattr(r, 'front', False):
-                    if p == 'muzzle' or (p == 'head' and abs(x + .5 - hx) <= 4 and y >= hy - 1): k = 'x'   # the mask, seen from the front
-                elif eyes != 'none' and (p == 'muzzle' or (p == 'head' and x >= hx + 1 and y >= hy - 1)): k = 'x'   # the mask is on the face, not the back of the head
+                if p in ('head', 'muzzle') and eyes != 'none' or getattr(r, 'front', False) and p in ('head', 'muzzle'):
+                    cx, cy, rx, ry = (hx - 0.5, hy + 1.5, 4.6, 3.8) if getattr(r, 'front', False) else (hx + 3, hy + 1.5, 4.0, 3.2)
+                    d = ((x + .5 - cx) / rx) ** 2 + ((y + .5 - cy) / ry) ** 2
+                    if d <= 1: k = 'x'            # the mask: an oval over the muzzle, not a box
+                    elif d <= 1.6: k = 'X'        # its soft edge
             if p == 'ear' and pat != 'points': k = 'b' if pat != 'calico' else ('q' if x < hx else 'p')
             if p in ('head', 'muzzle') and any(filled(x + dx, y + dy) and g[y + dy][x + dx] in ('body', 'chest', 'tail', 'leg') for dx, dy in (((0, 1),) if getattr(r, 'front', False) else ((0, 1), (-1, 0)))):
                 k = 'o' if eyes == 'shut' else ('s' if k in 'bl' else k)
@@ -430,11 +460,11 @@ POSES = ['stand', 'walkA', 'walkB', 'sit', 'loaf', 'sleep', 'crouch', 'stretch']
 WALK = ['walk1', 'walk2', 'walk3', 'walk4']
 WALK_LEGS = [
     # near hind back, near fore reaching forward; far hind forward, far fore lifting behind
-    ([(15, 23), (16, 27), (12, 29.5), (11, 33)], [(28, 23), (29.5, 27), (32, 33)], [(13, 22), (16, 26.5), (14, 29), (16, 33)], [(30, 22), (29, 26.5), (27, 29.5), (26, 32)]),
+    ([(15, 23), (16, 27), (12, 29.5), (11, 33)], [(28, 23), (29.5, 27), (32, 33)], [(13, 22), (15, 26.5), (13, 29), (14, 33)], [(30, 22), (29, 26.5), (27, 29.5), (26, 32)]),
     # passing: near hind swinging through, near fore under it; far hind back, far fore swinging forward
     ([(15, 23), (17.5, 26.5), (15, 29), (16, 31.5)], [(28, 23), (28.5, 27), (29, 33)], [(13, 22), (14, 26.5), (10.5, 29), (10, 33)], [(30, 22), (31.5, 26), (33, 29), (33.5, 31)]),
     # near hind forward, near fore lifting behind; far hind back, far fore planted forward
-    ([(15, 23), (18, 27), (16, 29.5), (18, 33)], [(28, 23), (27.5, 27), (25.5, 30), (24.5, 32)], [(13, 22), (13.5, 26.5), (10, 29), (9.5, 33)], [(30, 22), (31, 27), (33, 33)]),
+    ([(15, 23), (18, 27), (16, 29.5), (18, 33)], [(28, 23), (27.5, 27), (25.5, 30), (24.5, 32)], [(13, 22), (12.5, 26.5), (9.5, 29), (9, 33)], [(30, 22), (31, 27), (33, 33)]),
     # passing: near hind back, near fore swinging forward; far hind swinging through, far fore under it
     ([(15, 23), (15.5, 27), (12, 29.5), (12.5, 33)], [(28, 23), (29.5, 26.5), (31.5, 29.5), (32.5, 31.5)], [(13, 22), (15.5, 26), (13, 28.5), (14, 31.5)], [(30, 22), (30.5, 27), (31, 33)]),
 ]
@@ -444,7 +474,7 @@ WALK_TAIL = [[(12, 20), (8, 15), (7, 9), (9, 5), (11, 5)], [(12, 20), (8, 15), (
 def cat_walk(r, i):
     nh, nf, fh, ff = WALK_LEGS[i]
     def hind(pts, part, w):   # a thick thigh, a thin shin
-        r.line(pts[:2], w, part); r.leg(pts[1:], w * 0.58, part)
+        r.line(pts[:2], w, part); r.leg(pts[1:], w * 0.72, part)
     def fore(pts, part, w):
         r.leg(pts, w, part)
     hind(fh, 'far', 1.7); fore(ff, 'far', 1.0)
@@ -455,20 +485,27 @@ def cat_walk(r, i):
     r.ell(30, 19.5, 3.6, 4.2, 'chest')
     r.head(36, 14.5 if i in (0, 2) else 14)   # a slight head bob as the weight passes over
 
-CARRY = ['carryCrinkleA', 'carryCrinkleB', 'carryYarnA', 'carryYarnB']   # walking with a toy in the mouth
-SHEET = POSES + NEW_POSES + CARRY + WALK   # new frames go on the end: the app's frame numbers stay put
+CARRY = ['carryCrinkleA', 'carryCrinkleB', 'carryYarnA', 'carryYarnB']   # walking with a toy in the mouth (with CARRY2: four steps each)
+CARRY2 = ['carryCrinkle2', 'carryCrinkle4', 'carryYarn2', 'carryYarn4']
+EXTRA = {'climb2': climb(1), 'hang2': hang(1), 'twist': twist}   # second frames for moving actions, and the mid-air twist
+SHEET = POSES + NEW_POSES + CARRY + WALK + list(EXTRA) + CARRY2   # new frames go on the end: the app's frame numbers stay put
+
+CARRY_WALK = {'A': 'walk1', '2': 'walk2', 'B': 'walk3', '4': 'walk4'}   # each carry frame is the walk frame it rides on
 
 def carry(cat, pose):
-    """A walk frame with the toy held under the chin (the yarn trails a short strand)."""
+    """A walk frame with the toy held in the mouth, the lower jaw over its top (the yarn trails a short strand)."""
     import cat_home as ch
-    f = frame(cat, 'walkA' if pose.endswith('A') else 'walkB')
-    toy = ch.crinkle(0) if 'Crinkle' in pose else ch.yarn(0 if pose.endswith('A') else 1)
-    ox, oy = (39, 15) if 'Crinkle' in pose else (38, 16)
+    step = pose[-1]
+    f = frame(cat, CARRY_WALK[step])
+    hy = 14 if step in '24' else 15   # the walk's head bob
+    crinkle = 'Crinkle' in pose
+    toy = ch.crinkle(0) if crinkle else ch.yarn(0 if step in 'A2' else 1, n=8)
+    ox, oy = 40, hy + 2
     for y, row in enumerate(toy.hexes()):
         for x, c in enumerate(row):
             if c and 0 <= oy + y < H and 0 <= ox + x < W: f[oy + y][ox + x] = c
-    if 'Yarn' in pose:
-        for x, y in ((41, 26), (40, 27), (40, 28), (41, 29) if pose.endswith('A') else (39, 29)): f[y][x] = ch.PAL['r']
+    if not crinkle:   # a strand swinging under it
+        for x, y in ((43, oy + 8), (43, oy + 9), (42 if step in 'A2' else 44, oy + 10)): f[y][x] = ch.PAL['r']
     return f
 
 def save_png(path, grid, scale=4, bg='#E7E1D6'):
@@ -485,7 +522,7 @@ def save_png(path, grid, scale=4, bg='#E7E1D6'):
     open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6 if alpha else 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b''))
 
 def frame(cat, pose):
-    if pose in CARRY: return carry(cat, pose)
+    if pose in CARRY or pose in CARRY2: return carry(cat, pose)
     pal = CATS[cat]['pal']
     return [[None if ch == '.' else pal[ch] for ch in line] for line in regions(build(pose), cat)]
 

@@ -44,10 +44,10 @@ extension World {
         case .flick: return two(.flick1, .flick2, 5)
         case .leap: return .leap
         case .pounce: return .pounce
-        case .climb: return .climb
-        case .hang: return .hang
+        case .climb: return two(.climb, .climb2, 5)   // paws reaching in turns
+        case .hang: return two(.hang, .hang2, 8)      // back legs scrabbling
         case .fall: return .fall
-        case .twist: return .belly   // twisting round in the air
+        case .twist: return .twist   // righting itself in the air
         case .splat: return .splat
         case .swat: return .swat
         case .cup: return .cup
@@ -63,8 +63,9 @@ extension World {
         case .alert: return .alert
         case .peek: return .peek
         case .carry:
-            let crinkle = brain.objects.first { $0.id == p.carrying }?.kind == .crinkle
-            return Int(p.x / 10) % 2 == 0 ? (crinkle ? .carryCrinkleA : .carryYarnA) : (crinkle ? .carryCrinkleB : .carryYarnB)
+            let crinkle = brain.objects.first { $0.id == p.carrying }?.kind == .crinkle, k = Int(p.x / 7) & 3   // on the four-step walk
+            let steps: [DogSprite.Cat] = crinkle ? [.carryCrinkleA, .carryCrinkle2, .carryCrinkleB, .carryCrinkle4] : [.carryYarnA, .carryYarn2, .carryYarnB, .carryYarn4]
+            return steps[p.facing > 0 ? k : 3 - k]
         }
     }
 
