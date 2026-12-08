@@ -28,7 +28,7 @@ app.run()
         menu.addItem(readOnlyNote)
         let pets = menu.addItem(withTitle: "Change pet", action: nil, keyEquivalent: "")
         let species = NSMenu()
-        for (title, list) in [("Dogs", DogSprite.dogs), ("Birds", DogSprite.birds), ("Owls", DogSprite.owls), ("Cats", DogSprite.cats)] {   // Change pet ▸ Dogs / Birds / Owls / Cats ▸ …
+        for (title, list) in [("Dogs", DogSprite.dogs), ("Birds", DogSprite.birds), ("Owls", DogSprite.owls), ("Cats", DogSprite.cats), ("Lizards", DogSprite.lizards)] {   // Change pet ▸ Dogs / Birds / Owls / Cats / Lizards ▸ …
             let group = NSMenu()
             for (id, name, kind) in list {
                 let item = group.addItem(withTitle: "\(name) — \(kind)", action: #selector(pickDog(_:)), keyEquivalent: "")
@@ -55,7 +55,12 @@ app.run()
                                  ("Test (cat): knead", #selector(testKnead)), ("Test (cat): scratch the post", #selector(testScratch)),
                                  ("Test (cat): the feather wand", #selector(testWand)), ("Test (cat): carry a toy up high", #selector(testCarryUp)),
                                  ("Test (cat): a butterfly", #selector(testButterfly)), ("Test (cat): go up high", #selector(testClimb)),
-                                 ("Test (cat): into the cubby", #selector(testCubby)), ("Test (cat): snub", #selector(testSnub))] {
+                                 ("Test (cat): into the cubby", #selector(testCubby)), ("Test (cat): snub", #selector(testSnub)),
+                                 ("Test (lizard): bask on the rock", #selector(testBask)), ("Test (lizard): lounge on the branch", #selector(testBranch)),
+                                 ("Test (lizard): up the wall", #selector(testWall)), ("Test (lizard): onto the glass", #selector(testGlass)),
+                                 ("Test (lizard): hunt", #selector(testLizardHunt)), ("Test (lizard): lick a droplet", #selector(testDroplet)),
+                                 ("Test (lizard): head bob / fan", #selector(testBob)), ("Test (lizard): shed", #selector(testShed)),
+                                 ("Test (lizard): drop its tail", #selector(testTailDrop)), ("Test (lizard): regrowing tail", #selector(testStub))] {
                 menu.addItem(withTitle: title, action: sel, keyEquivalent: "").target = self
             }
             menu.addItem(.separator())
@@ -147,4 +152,14 @@ app.run()
     @objc func testClimb() { world?.test(.climb) }
     @objc func testCubby() { world?.test(.sleep, "cubby") }
     @objc func testSnub() { world?.test(.snub) }
+    @objc func testBask() { world?.test(.bask, "rock") }
+    @objc func testBranch() { world?.test(.climb, "branch") }
+    @objc func testWall() { world?.test(.climb, "wall") }
+    @objc func testGlass() { world?.test(.climb, "glass") }
+    @objc func testLizardHunt() { world?.test(.hunt) }
+    @objc func testDroplet() { world?.test(.drink, "drop") }
+    @objc func testBob() { world?.test(.bob) }
+    @objc func testShed() { world?.brain.withLizard { $0.debugShed() } }
+    @objc func testTailDrop() { guard let w = world else { return }; let e = w.environment(); w.brain.withLizard { $0.debugDropTail(env: e) } }
+    @objc func testStub() { world?.brain.withLizard { $0.debugStub() } }
 }

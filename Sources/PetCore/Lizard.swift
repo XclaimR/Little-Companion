@@ -775,7 +775,7 @@ public struct LizardBrain: PetBrain {
         if here == "hide" {
             p.hide = s.hide
             p.liz = s.time < (s.peekUntil ?? 0) || a.phase == "peek" ? .peek : lick ? .lick : .hidden
-            p.anim = .sleep
+            p.anim = .sleep; p.hidden = p.liz == .hidden
             return p
         }
         if s.route != nil {

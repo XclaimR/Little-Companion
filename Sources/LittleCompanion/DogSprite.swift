@@ -50,7 +50,14 @@ enum DogSprite {
                          puff, flick1, flick2, leap, pounce, runA, runB, climb, hang, fall, splat, swat, cup, snub, front, frontBlink, frontShut,
                          curl1, curl2, curl3, swish1, swish2, swish3, greet1, greet2, eatA, eatB, drinkA, drinkB, standBlink, alert, blink, purr, peek,
                          carryCrinkleA, carryCrinkleB, carryYarnA, carryYarnB, walk1, walk2, walk3, walk4 }
-    static var pixels: CGSize { isBird ? CGSize(width: 32, height: 32) : CGSize(width: 48, height: 36) }
+    /// A lizard's frames, in the order tools/art/lizard_sheet.py draws them (`SHEET`: 48×48; side-on facing right, back and belly head-up).
+    enum Lizard: Int { case stand, walk0, walk1, walk2, walk3, stalk, bask, sleep, peek, lick1, lick2, tongue1, tongue2, bobUp, bobDown, fan1, fan2, land, rearBack, rearBelly,
+                            back, backWalk0, backWalk1, backWalk2, backWalk3, backTongue, backTurn,
+                            belly, bellyWalk0, bellyWalk1, bellyWalk2, bellyWalk3, bellyTongue, bellySlip, bellyLunge, bellyTurn,
+                            shedDull, shedPeel, backShedPeel, tailless, tailDrop0, tailDrop1, stub, backStub, bellyStub,
+                            stubWalk0, stubWalk1, stubWalk2, stubWalk3, backStubWalk0, backStubWalk1, backStubWalk2, backStubWalk3,
+                            bellyStubWalk0, bellyStubWalk1, bellyStubWalk2, bellyStubWalk3 }
+    static var pixels: CGSize { isLizard ? CGSize(width: 48, height: 48) : isBird ? CGSize(width: 32, height: 32) : CGSize(width: 48, height: 36) }
     static let pointsPerPixel: CGFloat = 1.5   // 72×54 pt: 3 device pixels per art pixel on Retina, so edges stay crisp
     static var size: CGSize { CGSize(width: pixels.width * pointsPerPixel, height: pixels.height * pointsPerPixel) }
     static var footRows: CGFloat { isBird ? 1 : 2 }   // empty art rows under the paws (feet)
@@ -65,10 +72,14 @@ enum DogSprite {
     static let owls = [("moth", "Moth", "barn owl"), ("pip", "Pip", "little owl"), ("hedwig", "Hedwig", "snowy owl"), ("bramble", "Bramble", "long-eared owl")]
     /// The cats: their own engine and home (a cat tree where a dog's kennel sits).
     static let cats = [("miso", "Miso", "orange tabby"), ("inky", "Inky", "tuxedo"), ("clover", "Clover", "calico"), ("earl", "Earl", "Siamese")]
+    /// The lizards: their own engine and home (a wild rock, hides, a branch from the screen's edge), and the glass.
+    static let lizards = [("zest", "Zest", "giant day gecko"), ("rumble", "Rumble", "tokay gecko"), ("gremlin", "Gremlin", "gargoyle gecko"),
+                          ("disco", "Disco", "green anole"), ("duchess", "Duchess", "crested gecko")]
     static var isCat: Bool { cats.contains { $0.0 == dog } }
+    static var isLizard: Bool { lizards.contains { $0.0 == dog } }
     static var isOwl: Bool { owls.contains { $0.0 == dog } }
     static var isBird: Bool { isOwl || birds.contains { $0.0 == dog } }   // owls are drawn and moved like birds
-    static var name: String { (dogs + birds + owls + cats).first { $0.0 == dog }?.1 ?? "Little Companion" }
+    static var name: String { (dogs + birds + owls + cats + lizards).first { $0.0 == dog }?.1 ?? "Little Companion" }
     nonisolated(unsafe) static var dog = "ollie" { didSet { if dog != oldValue { cache = [:]; loaded = nil } } }
     nonisolated(unsafe) private static var loaded: CGImage?
     private static var sheet: CGImage {
