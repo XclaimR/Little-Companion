@@ -36,6 +36,8 @@ import WinSDK
                 default: return DefWindowProcW(h, message, w, l)
                 }
             })
+            // Explorer also moves the desktop and the taskbar around in its own time (at sign-in, or a while after the desktop comes to the front).
+            Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in MainActor.assumeIsolated { DesktopPanel.settleAll() } }.tolerance = 1
             CATransaction.onCommit = { MainActor.assumeIsolated { for p in DesktopPanel.all { p.draw() } } }
         }
         Self.all.append(self)
@@ -136,8 +138,6 @@ import WinSDK
     /// Puts what changed on screen. Runs itself again while an animation (the z's) is playing.
     private func draw(all whole: Bool = false) {
         guard visible, let canvas, let root = contentView?.layer else { return }
-        // A while after the desktop comes to the front, Explorer takes the taskbar down to it, behind us.
-        if !onTop, let below = GetWindow(window, UINT(GW_HWNDNEXT)), below == FindWindowW("Shell_TrayWnd".wide, nil) { settle() }
         let (dirty, animating) = canvas.update(root)
         if animating && frames == nil {
             frames = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.draw() } }
