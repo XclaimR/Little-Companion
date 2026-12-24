@@ -1,6 +1,11 @@
+#if os(macOS)
 import AppKit
-import PetCore
 import QuartzCore
+#else
+import Foundation
+import PetCanvas   // the same layers, drawn in software
+#endif
+import PetCore
 
 /// Renders the brain on the desktop layer and feeds it the environment (clock, idle time, cursor, clicks).
 /// World coordinates are top-left-origin points on the dog's screen (the one with the menu bar); layers are bottom-left.
@@ -15,7 +20,9 @@ import QuartzCore
     var glintLayer: CALayer?, lanternLayer: CALayer?, preyLayer: CALayer?   // an owl's: its eyes glinting in the knothole, its lantern, its prey
     var windows: [Win] = [], windowsAt: CFTimeInterval = 0              // other apps' windows, polled for a bird or a cat
     var catLayers: [String: CALayer] = [:]   // a cat's: its cubby front, wand, yarn trail and dust
+    #if os(macOS)
     var testWindow: NSWindow?                // LC_DEMO=windows: a window for the cat to get up on
+    #endif
     let zzzLayer = CALayer()   // z's that puff up now and then while asleep, animated by Core Animation
     var bedRims: [String: CALayer] = [:]
     var screenFrame: NSRect, floorY: CGFloat, minX: CGFloat, maxX: CGFloat
@@ -64,7 +71,7 @@ import QuartzCore
 
         // LC_PET=mango picks the pet for this run only (testing); a pet this build doesn't know falls back to Ollie
         let pet = ProcessInfo.processInfo.environment["LC_PET"] ?? UserDefaults.standard.string(forKey: "dog") ?? "ollie"
-        DogSprite.dog = (DogSprite.dogs + DogSprite.birds + DogSprite.owls + DogSprite.cats).contains { $0.0 == pet } ? pet : "ollie"
+        DogSprite.dog = DogSprite.groups.flatMap(\.1).contains { $0.0 == pet } ? pet : "ollie"
         brain = Self.loadBrain(DogSprite.dog, home: nil, minX: Double(g.minX), maxX: Double(g.maxX))
 
         panel = DesktopPanel(frame: g.frame, onTop: onTop)
@@ -145,7 +152,7 @@ import QuartzCore
             for (at, act, target) in [(24.0, Act.swing, nil), (40, .bell, nil), (50, .splash, "birdbath"), (60, .eat, "seeds"), (72, .carry, "rattan"), (100, .sleep, "house")] as [(TimeInterval, Act, String?)] {
                 Timer.scheduledTimer(withTimeInterval: at, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.test(act, target) } }
             }
-        } else if ProcessInfo.processInfo.environment["LC_DEMO"] == "windows" && DogSprite.isCat {   // a cat and a window: up, knocking things off, riding, falling
+        } else if ProcessInfo.processInfo.environment["LC_DEMO"] == "windows" && DogSprite.isCat {   // (Mac only) a cat and a window: up, knocking things off, riding, falling
             for (i, at) in [3, 20, 40, 75, 95, 110].enumerated() {
                 Timer.scheduledTimer(withTimeInterval: TimeInterval(at), repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.windowTour(i) } }
             }
@@ -211,6 +218,7 @@ import QuartzCore
         let home = brain.objects
         DogSprite.dog = dog
         UserDefaults.standard.set(dog, forKey: "dog")
+        UserDefaults.standard.synchronize()   // Windows doesn't write it to disk by itself
         let sameKind = wasBird == DogSprite.isBird && wasOwl == DogSprite.isOwl && wasCat == DogSprite.isCat
         brain = Self.loadBrain(dog, home: sameKind ? home : nil, minX: Double(minX), maxX: Double(maxX))   // a new dog moves into the old dog's home
         spriteKey = ""; dogOrigin = CGPoint(x: -1, y: -1); dogTilt = 0
@@ -390,7 +398,8 @@ import QuartzCore
         if p.twitch { interval = 1.0 / 8 }                  // dreaming: paddling paws
         if isHidden || occluded { interval = 1.0 }
         if ProcessInfo.processInfo.isLowPowerModeEnabled { interval = max(interval, 1.0 / 10) }
-        let t = Timer(timeInterval: interval, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
+        let t = Timer(fire: Date(timeIntervalSinceNow: interval), interval: 0, repeats: false) {   // Timer(timeInterval:) fires at once on Windows
+            [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
         t.tolerance = interval * 0.2
         RunLoop.main.add(t, forMode: .common)
         tickTimer = t
@@ -659,8 +668,13 @@ import QuartzCore
 
     func updateHitTest() {
         let p = lastPose
-        let hit = !isHidden && p.map { !$0.hidden && !$0.inKennel } == true && lastRect.insetBy(dx: -4, dy: -12).contains(cursor)
+        let area = lastRect.insetBy(dx: -4, dy: -12), awake = !isHidden && p.map { !$0.hidden && !$0.inKennel } == true
+        #if os(macOS)
+        let hit = awake && area.contains(cursor)
         if panel.ignoresMouseEvents == hit { panel.ignoresMouseEvents = !hit }
+        #else
+        panel.clickArea = awake ? area : nil   // Windows catches clicks with a second, invisible window just over the pet
+        #endif
     }
 
     func drawDebug() {

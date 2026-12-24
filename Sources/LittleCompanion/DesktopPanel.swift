@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 
 /// Full-screen transparent panel that sits just above the desktop icons and below every normal window.
@@ -54,3 +55,4 @@ func otherWindows() -> [(id: Int, rect: CGRect)] {
 func windowExists(_ id: Int) -> Bool {
     ((CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(id)) as? [[String: Any]]) ?? []).isEmpty == false
 }
+#endif

@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import ServiceManagement
 import PetCore
@@ -28,7 +29,7 @@ app.run()
         menu.addItem(readOnlyNote)
         let pets = menu.addItem(withTitle: "Change pet", action: nil, keyEquivalent: "")
         let species = NSMenu()
-        for (title, list) in [("Dogs", DogSprite.dogs), ("Birds", DogSprite.birds), ("Owls", DogSprite.owls), ("Cats", DogSprite.cats)] {   // Change pet ▸ Dogs / Birds / Owls / Cats ▸ …
+        for (title, list) in DogSprite.groups {   // Change pet ▸ Dogs / Birds / Owls / Cats ▸ …
             let group = NSMenu()
             for (id, name, kind) in list {
                 let item = group.addItem(withTitle: "\(name) — \(kind)", action: #selector(pickDog(_:)), keyEquivalent: "")
@@ -148,3 +149,6 @@ app.run()
     @objc func testCubby() { world?.test(.sleep, "cubby") }
     @objc func testSnub() { world?.test(.snub) }
 }
+#else
+runWindowsApp()   // Windows/App.swift
+#endif

@@ -120,6 +120,24 @@ To make the double-clickable app and a zip for a release:
 scripts/package.sh v0.3.0     # dist/Little Companion.app and dist/LittleCompanion-v0.3.0.zip
 ```
 
+### Windows (new, not in a release yet)
+
+The same pets run on Windows 11. You need [Swift for Windows](https://www.swift.org/install/windows/) and the Visual Studio components it asks for:
+
+```powershell
+winget install --id Microsoft.VisualStudio.2022.Community --exact --force --custom "--add Microsoft.VisualStudio.Component.Windows11SDK.22621 --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.VC.Tools.ARM64" --source winget
+winget install --id Swift.Toolchain -e --source winget
+```
+
+Then, in a new PowerShell window in the project's folder:
+
+```powershell
+swift run -c release LittleCompanion                                            # try it
+powershell -ExecutionPolicy Bypass -File scripts\package.ps1 v0.4.0             # dist\LittleCompanion-v0.4.0-windows-<x64 or arm64>.zip
+```
+
+To use the packaged app, unzip it anywhere and open **LittleCompanion.exe** in the **Little Companion** folder; there's nothing else to install. It isn't code-signed, so the first time Windows may say it protected your PC: choose **More info**, then **Run anyway**. The menu is the paw in the notification area (it may be under the **^**), and saved pets live in `%LOCALAPPDATA%\LittleCompanion`. To uninstall, turn off **Open at login**, quit, and delete both folders and `%LOCALAPPDATA%\LittleCompanion.exe.plist` (which pet you chose).
+
 ### For developers
 
 - `swift test` runs the behaviour engine's tests. `swift run -c release simrun 4 24 1` simulates 4 dogs for 24 hours and checks invariants.

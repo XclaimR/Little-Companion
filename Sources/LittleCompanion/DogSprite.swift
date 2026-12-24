@@ -1,6 +1,10 @@
-import CoreGraphics
 import Foundation
+#if os(macOS)
+import CoreGraphics
 import ImageIO
+#else
+import PetCanvas
+#endif
 import PetCore
 
 /// The current dog's pixel-art frames, from Resources/<dog>.png (48×36 frames facing right, built by tools/art/ollie_sheet.py).
@@ -66,18 +70,17 @@ enum DogSprite {
     static let owls = [("moth", "Moth", "barn owl"), ("pip", "Pip", "little owl"), ("hedwig", "Hedwig", "snowy owl"), ("bramble", "Bramble", "long-eared owl")]
     /// The cats: their own engine and home (a cat tree where a dog's kennel sits).
     static let cats = [("miso", "Miso", "orange tabby"), ("inky", "Inky", "tuxedo"), ("clover", "Clover", "calico"), ("earl", "Earl", "Siamese")]
+    /// Change pet ▸ …: every pet you can have, in the order the menus show them.
+    static let groups = [("Dogs", dogs), ("Birds", birds), ("Owls", owls), ("Cats", cats)]
     static var isCat: Bool { cats.contains { $0.0 == dog } }
     static var isOwl: Bool { owls.contains { $0.0 == dog } }
     static var isBird: Bool { isOwl || birds.contains { $0.0 == dog } }   // owls are drawn and moved like birds
-    static var name: String { (dogs + birds + owls + cats).first { $0.0 == dog }?.1 ?? "Little Companion" }
+    static var name: String { groups.flatMap(\.1).first { $0.0 == dog }?.1 ?? "Little Companion" }
     nonisolated(unsafe) static var dog = "ollie" { didSet { if dog != oldValue { cache = [:]; loaded = nil } } }
     nonisolated(unsafe) private static var loaded: CGImage?
     private static var sheet: CGImage {
         if let loaded { return loaded }
-        guard let url = resource(dog, "png"),
-              let src = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let img = CGImageSourceCreateImageAtIndex(src, 0, nil)
-        else { fatalError("\(dog).png missing from the app bundle") }
+        guard let img = picture(dog) else { fatalError("\(dog).png missing from the app bundle") }
         loaded = img
         return img
     }
@@ -96,13 +99,7 @@ enum DogSprite {
         if let img = cache[key] { return img }
         let w = Int(pixels.width), h = Int(pixels.height)
         var img = sheet.cropping(to: CGRect(x: index * w, y: 0, width: w, height: h))!
-        if dir < 0 {   // mirror for facing left
-            let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
-                              space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            c.translateBy(x: CGFloat(w), y: 0); c.scaleBy(x: -1, y: 1)
-            c.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
-            img = c.makeImage()!
-        }
+        if dir < 0 { img = img.mirrored() }   // facing left
         cache[key] = img
         return img
     }
@@ -111,44 +108,18 @@ enum DogSprite {
     static func silhouette(_ index: Int, facing dir: CGFloat) -> CGImage {
         let key = "s\(index)\(dir)"
         if let img = cache[key] { return img }
-        let src = image(index, facing: dir)
-        let c = CGContext(data: nil, width: src.width, height: src.height, bitsPerComponent: 8, bytesPerRow: 0,
-                          space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        let r = CGRect(x: 0, y: 0, width: src.width, height: src.height)
-        c.draw(src, in: r)
-        c.setBlendMode(.sourceIn)
-        c.setFillColor(CGColor(srgbRed: 0.48, green: 0.34, blue: 0.24, alpha: 1))   // soft shadow against the lamp-lit interior
-        c.fill(r)
-        let img = c.makeImage()!
+        let img = image(index, facing: dir).silhouette(rgb(0.48, 0.34, 0.24))   // soft shadow against the lamp-lit interior
         cache[key] = img
         return img
     }
 
-    /// Draws into a Retina bitmap with a top-left origin in points.
-    static func render(_ size: CGSize, _ body: (CGContext) -> Void) -> CGImage {
-        let w = Int(size.width * scale), h = Int(size.height * scale)
-        let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
-                          space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        c.translateBy(x: 0, y: CGFloat(h))
-        c.scaleBy(x: scale, y: -scale)
-        body(c)
-        return c.makeImage()!
-    }
-
     static func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> CGColor { CGColor(srgbRed: r, green: g, blue: b, alpha: 1) }
-    static func ellipse(_ c: CGContext, _ cx: CGFloat, _ cy: CGFloat, _ rx: CGFloat, _ ry: CGFloat) {
-        c.fillEllipse(in: CGRect(x: cx - rx, y: cy - ry, width: rx * 2, height: ry * 2))
-    }
 }
 
 /// Home objects from Resources/objects.png (drawn in Pixelwright), bottom-aligned on the floor.
 enum ObjectSprite {
     private static let atlas: CGImage = {
-        guard let url = resource("objects", "png"),
-              let src = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let img = CGImageSourceCreateImageAtIndex(src, 0, nil)
-        else { fatalError("objects.png missing from the app bundle") }
+        guard let img = picture("objects") else { fatalError("objects.png missing from the app bundle") }
         return img
     }()
     private static let rects: [String: [Int]] = {
@@ -171,6 +142,38 @@ enum ObjectSprite {
         return result
     }
 }
+
+#if os(macOS)
+func picture(_ name: String) -> CGImage? {
+    resource(name, "png").flatMap { CGImageSourceCreateWithURL($0 as CFURL, nil) }.flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
+}
+
+extension CGImage {
+    private var canvas: CGContext {
+        CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    }
+    func mirrored() -> CGImage {
+        let c = canvas
+        c.translateBy(x: CGFloat(width), y: 0); c.scaleBy(x: -1, y: 1)
+        c.draw(self, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return c.makeImage()!
+    }
+    /// The same shape in one flat colour.
+    func silhouette(_ colour: CGColor) -> CGImage {
+        let c = canvas, r = CGRect(x: 0, y: 0, width: width, height: height)
+        c.draw(self, in: r)
+        c.setBlendMode(.sourceIn)
+        c.setFillColor(colour)
+        c.fill(r)
+        return c.makeImage()!
+    }
+}
+#else
+func picture(_ name: String) -> CGImage? {
+    resource(name, "png").flatMap { try? Data(contentsOf: $0) }.flatMap { CGImage(png: $0) }
+}
+#endif
 
 /// The packaged .app carries its art in Contents/Resources; `swift run` finds it in SwiftPM's resource bundle.
 func resource(_ name: String, _ ext: String) -> URL? {

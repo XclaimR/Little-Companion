@@ -1,6 +1,11 @@
+#if os(macOS)
 import AppKit
-import PetCore
 import QuartzCore
+#else
+import Foundation
+import PetCanvas   // the same layers, drawn in software
+#endif
+import PetCore
 
 /// A bird on the desktop: its environment (other apps' windows to perch on), its frames, its tree's swing and bell,
 /// and its shadow in the birdhouse doorway. The bird stays on the desktop layer, behind every window, like the dogs.

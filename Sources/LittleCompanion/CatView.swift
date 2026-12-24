@@ -1,6 +1,11 @@
+#if os(macOS)
 import AppKit
-import PetCore
 import QuartzCore
+#else
+import Foundation
+import PetCanvas   // the same layers, drawn in software
+#endif
+import PetCore
 
 /// A cat on the desktop: its frames, its tree (the cubby front drawn over it inside, the feather wand swinging),
 /// its bowls and toys. Idle loops (a tail curl, a slow blink) play in short bouts: every change on screen costs the window server, so most of the time nothing moves.
@@ -210,6 +215,7 @@ extension World {
         }
     }
 
+    #if os(macOS)
     /// LC_DEMO=windows: a small window low beside the tree (in leaping range of its top perch); up it goes, a toy turns up to
     /// knock off, it carries the crinkle ball up, rides the window as it's dragged, and falls when it goes.
     /// In front of the other windows (without taking focus), so nothing covers its top edge, and the window list re-read.
@@ -243,6 +249,9 @@ extension World {
         default: testWindow?.orderOut(nil)   // gone: down it falls
         }
     }
+    #else
+    func windowTour(_ step: Int) {}
+    #endif
 
     /// Tour: a fed, rested cat that likes you, so a click gets a slow blink or a belly roll.
     func petContent() { brain.withCat { $0.s.bond = 0.9; $0.s.needs.hunger = 0; $0.s.needs.thirst = 0; $0.s.needs.tiredness = 0.1; $0.s.needs.boredom = 0 } }

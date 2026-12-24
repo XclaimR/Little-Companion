@@ -3,7 +3,7 @@
 A cosy, non-intrusive dog that lives on your desktop. It should feel like living with a real animal, not maintaining a game object. No needs management, no punishment, no sound. Stats and preferences are never shown to the user.
 
 ## Platform & stack
-- macOS first; Windows later (= rewrite of the app; keep the behaviour engine free of AppKit so its logic ports cleanly).
+- macOS first; Windows shares the engine, the views and the art, with its own small shell (see "Windows").
 - **Swift + AppKit + Core Animation**, Swift Package (no Xcode project). Not SpriteKit: it runs its own render loop.
 - Efficiency: brain ticks ~5 Hz; redraw only on visual change; stop drawing while asleep-still or fully hidden. Movement ~20 fps, sprite frames swap only on pose change.
 - Gate: < ~2% CPU walking, < ~0.3% asleep (our processes).
@@ -142,3 +142,40 @@ Unlock/purchase economy, multi-monitor, sound, dragging the dog, settings beyond
   - **Cat:** higher jumps, likes high ledges (window tops, icons), more independent/aloof defaults, naps in sunbeams/boxes, knocks small toys off ledges.
   - **Bird:** breaks the gravity-only movement model — needs a flight movement profile (perch → fly → perch). Perches on window tops, icons and the kennel (birdhouse/cage variant). Needs its own home interior.
   - Each species needs its own sprite sheet and home variant.
+
+## Windows
+
+One code base. `PetCore` and the views (`World`, `BirdView`, `CatView`, `DogSprite`) are the same files on both systems. Windows adds:
+
+- `Sources/PetCanvas/` — the part of Core Animation the views use (`CALayer`, `CATextLayer`, …, same names), drawn in software. It redraws only what changed. It has no Windows code, so its tests run on a Mac too.
+- `Sources/LittleCompanion/Windows/` — `PetWindow.swift` (the see-through window), `App.swift` (start-up, the message loop, the paw and its menu, open at login) and `System.swift` (Windows' answers to what `World` asks macOS).
+
+**Adding a species:** write its engine and view as usual and add it to `DogSprite.groups`; both menus follow. If its view needs a bit of Core Animation or AppKit that `PetCanvas` or `System.swift` doesn't have, the Windows build says so: add it there. (Lizards will need a clipped `CGImage` for the regrowing tail, a second `DesktopPanel` in front of the windows, and "typing now" for `busyHands`, which Windows can't tell from other input without a keyboard hook: use any input.)
+
+| On a Mac | On Windows |
+|---|---|
+| `NSPanel` at desktop-icon level + 1, all Spaces | layered tool window at the bottom of the z-order, put back above the desktop whenever that comes forward (Win+D) |
+| `ignoresMouseEvents`, toggled under the cursor | the pet's window never takes clicks; a second, invisible one just the size of the pet does, without taking focus |
+| Core Animation | `PetCanvas` into a bitmap, `UpdateLayeredWindowIndirect` with the changed part |
+| points; art at 1.5 pt | points of 1⅓ pixels at 100 % scaling, so an art pixel is a whole 2, 3 or 4 pixels at 100, 150 or 200 % |
+| `CGWindowListCopyWindowInfo` | `EnumWindows` + `DwmGetWindowAttribute` (skips cloaked, tool, click-through windows) |
+| Dock / menu bar edges | the work area (taskbar) |
+| `CGEventSource` idle time, `NSEvent.mouseLocation` | `GetLastInputInfo`, `GetCursorPos` |
+| load average | `GetSystemTimes`, smoothed over a minute |
+| Reduce Motion, Low Power Mode | Animation effects off, Battery saver |
+| sleep, screens asleep, session locked | `WM_POWERBROADCAST`, console display state (locking turns the display off soon after) |
+| 🐾 `NSStatusItem` | notification-area icon and popup menu |
+| `SMAppService` login item | `HKCU\…\CurrentVersion\Run` |
+| `~/Library/Application Support/LittleCompanion` | `%LOCALAPPDATA%\LittleCompanion` |
+
+Not on Windows: the debug **Test** menu and the `LC_DEMO=windows` tour (it opens an AppKit window). `LC_PET`, `LC_DEMO=1`, `LC_TOP`, `LC_HOUR`, `LC_SPEED` and `LC_LOG` work.
+
+Swift on Windows differs in a few ways that cost time to find:
+- `Timer(timeInterval:repeats: false)` fires at once: give a fire date (`Timer(fire:…)`).
+- `UserDefaults` isn't written to disk until `synchronize()`.
+- A Win32 function that returns `BOOL` comes back as `Bool`, so a menu's choice must come from `WM_COMMAND`, not `TPM_RETURNCMD`.
+- Swift 6.4.4 crashes optimising `BirdBrain.pose` in release builds, hence its `@_optimize(none)`. Try without it after a Swift update.
+- To build for x64 on an Arm machine use `swift build --arch x86_64`; `--triple` is silently ignored.
+
+Tried by hand on Windows 11 Pro 26H2 (Arm64, in a virtual machine): all four species, the menu, clicks and focus, perching on and riding a window, minimising it, Win+D, an Explorer restart, changing the resolution and scaling (100 and 125 %), the display turning off, open at login, saving when Windows shuts down, and the packaged zip with Swift off the PATH. An x64 build also ran there, under emulation. About 0.4 % of one core asleep and 2 % busy, 10 MB of memory.
+Not tried: a real PC, an x64 processor, Windows 10, more than one display, 150 % scaling and up, a full-screen game, battery saver, a real sleep and wake, touch, a taskbar that hides itself.

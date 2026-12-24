@@ -779,6 +779,9 @@ public struct BirdBrain: PetBrain {
         s.activity.kennel = .inside
     }
 
+    #if os(Windows)
+    @_optimize(none)   // Swift 6.4.4's optimiser crashes on this one in release builds
+    #endif
     public var pose: Pose {
         let a = s.activity
         var p = Pose(x: s.x, facing: s.facing, anim: .stand, carrying: s.carrying, emote: s.emote, twitch: s.time < s.twitchUntil)
