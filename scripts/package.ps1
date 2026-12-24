@@ -21,13 +21,10 @@ if (-not $art) { throw "the pets' pictures are missing from $bin" }
 Copy-Item $art.FullName $app -Recurse
 Copy-Item LICENSE "$app\LICENSE.txt"
 
-# The Swift runtime and Microsoft's C++ runtime go beside the program, so there's nothing else to install.
+# The Swift runtime, which includes Microsoft's C++ runtime, goes beside the program, so there's nothing else to install.
 $runtime = Split-Path (Get-Command swiftCore.dll).Source
 Get-ChildItem "$runtime\*.dll" | Where-Object Name -NotMatch "Testing|XCTest" | Copy-Item -Destination $app
-foreach ($dll in "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll") {
-  $path = Join-Path $env:SystemRoot "System32\$dll"
-  if (Test-Path $path) { Copy-Item $path $app } else { Write-Warning "$dll not found" }
-}
+if (-not (Test-Path "$app\vcruntime140.dll")) { throw "Microsoft's C++ runtime is missing from $runtime" }
 
 $arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "x64" }
 $zip = "dist\LittleCompanion-$Version-windows-$arch.zip"
