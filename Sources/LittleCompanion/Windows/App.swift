@@ -95,7 +95,7 @@ import WinSDK
         return nil
     }
 
-    static func screenChanged() { NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: nil) }
+    static func screenChanged() { Display.known = nil; NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: nil) }
 
     static func notify(_ what: UINT) {
         var d = NOTIFYICONDATAW()

@@ -41,9 +41,11 @@ public final class Canvas {
 
         // Anything that isn't in the same place in the list is redrawn where it was and where it is.
         var dirty: [PixelRect] = []
-        for d in items.difference(from: shown) {
+        if items.count == shown.count {   // nearly always: far cheaper than looking for what was put in or taken out
+            for (new, old) in zip(items, shown) where new != old { dirty.append(old.rect); dirty.append(new.rect) }
+        } else { for d in items.difference(from: shown) {
             switch d { case .insert(_, let i, _), .remove(_, let i, _): dirty.append(i.rect) }
-        }
+        } }
         var merged: [PixelRect] = []
         for var r in dirty {
             while let i = merged.firstIndex(where: { !$0.clipped(to: r).isEmpty }) { r = r.union(merged.remove(at: i)) }
@@ -156,6 +158,24 @@ public final class Canvas {
         guard !r.isEmpty else { return }
         let m = i.toUnit, fade = UInt32((min(1, i.opacity) * 255).rounded())
         let flat = i.color?.premultiplied(coverage: i.opacity)
+        if let img = i.image, i.mask == nil, m.b == 0, m.c == 0 {   // upright, as nearly everything is: each column shows one column of the picture
+            let w = Double(img.width), h = Double(img.height)
+            let columns = (r.x0..<r.x1).map { x in let u = m.apply(Double(x) + 0.5, 0).x; return u >= 0 && u < 1 ? Int(u * w) : -1 }
+            img.pixels.withUnsafeBufferPointer { art in
+                for y in r.y0..<r.y1 {
+                    let v = m.apply(0, Double(y) + 0.5).y
+                    guard v >= 0, v < 1 else { continue }
+                    let row = Int(v * h) * img.width, line = pixels + y * width + r.x0
+                    for (x, c) in columns.enumerated() where c >= 0 {
+                        var s = art[row + c]
+                        if s == 0 { continue }
+                        if fade < 255 { s = scaled(s, fade) }
+                        line[x] = over(s, line[x])
+                    }
+                }
+            }
+            return
+        }
         for y in r.y0..<r.y1 {
             let line = pixels + y * width
             for x in r.x0..<r.x1 {

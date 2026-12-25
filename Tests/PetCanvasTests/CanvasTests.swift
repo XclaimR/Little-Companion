@@ -109,3 +109,26 @@ private final class Bitmap {
     #expect(canvas.update(root, now: 101).animating && bits.all[10 * 20 + 5] == 0xFFFFFFFF)   // half way up
     #expect(!canvas.update(root, now: 103).animating && bits.all.allSatisfy { $0 == 0 })
 }
+
+/// The quick way to draw an upright picture gives the same pixels as the general one (which a mask over all of it asks for).
+@Test func uprightMatchesGeneral() {
+    for (k, flip) in [1.0, -1].enumerated() {
+        let shots = [false, true].map { masked in
+            let bits = Bitmap(40 * 40), root = PetCanvas.CALayer()
+            for (i, x) in [-3.3, 8.2, 21.7].enumerated() {   // off the edge, overlapping, see-through
+                let l = PetCanvas.CALayer()
+                l.contents = picture(6, 5, (0..<30).map { UInt32(($0 * 37 + i * 50) % 256) &* 0x01010101 })
+                l.bounds = CGRect(x: 0, y: 0, width: 13, height: 7.5); l.position = CGPoint(x: x, y: x + 2)
+                l.setAffineTransform(PetCanvas.CGAffineTransform(scaleX: flip, y: 1)); l.opacity = i == 1 ? 0.4 : 1
+                if masked {
+                    let m = PetCanvas.CAShapeLayer(), all = PetCanvas.CGMutablePath()
+                    all.addRect(CGRect(x: -99, y: -99, width: 999, height: 999)); m.path = all; l.mask = m
+                }
+                root.addSublayer(l)
+            }
+            _ = Canvas(width: 40, height: 40, scale: k == 0 ? 4.0 / 3 : 2, pixels: bits.p).update(root, now: 0)
+            return bits.all
+        }
+        #expect(shots[0] == shots[1] && shots[0].contains { $0 != 0 })
+    }
+}

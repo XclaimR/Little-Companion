@@ -13,7 +13,7 @@ import PetCore
 extension World {
     /// The world for a lizard: a bird's (windows, the whole screen's cursor) plus whether your hands are busy.
     func lizardEnvironment(cursor c: CGPoint, idle: Double) -> Environment {
-        var e = birdEnvironment(cursor: c, idle: idle, hour: clockHour)
+        var e = birdEnvironment(cursor: c, idle: idle, hour: slow.hour)
         let typing = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < 4   // needs no permission
         let full = e.windows.first.map { $0.box.w >= Double(screenW) - 1 && $0.box.h >= Double(screenH) - 1 } ?? false
         e.busyHands = typing || full
@@ -218,7 +218,7 @@ extension World {
         // its dropped tail, wiggling on the grass ~10 s, then fading
         if let x = p.droppedX {
             let l = lizPiece("tail")
-            let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            let calm = slow.calm
             let f: DogSprite.Lizard = !calm && p.droppedSince < 10 && Int(t * 7) % 2 == 0 ? .tailDrop1 : .tailDrop0
             let img = DogSprite.image(f.rawValue, facing: p.facing)
             if l.contents as! CGImage? !== img { l.contents = img; l.bounds = CGRect(origin: .zero, size: DogSprite.size) }

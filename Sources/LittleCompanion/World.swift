@@ -352,19 +352,30 @@ import PetCore
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
         let onScreen = c.x >= 0 && c.x <= screenW
         if DogSprite.isLizard { return lizardEnvironment(cursor: c, idle: idle) }
-        if DogSprite.isBird || DogSprite.isCat { return birdEnvironment(cursor: c, idle: idle, hour: clockHour) }   // cats get about the desktop too
+        if DogSprite.isBird || DogSprite.isCat { return birdEnvironment(cursor: c, idle: idle, hour: slow.hour) }   // cats get about the desktop too
         return Environment(minX: Double(minX), maxX: Double(maxX),
-                           hour: clockHour,
+                           hour: slow.hour,
                            userIdle: idle,
                            cursorX: onScreen && abs(c.y - floorY) < 160 ? Double(c.x) : nil, // only notices a cursor near its floor
-                           systemBusy: systemBusy(),
-                           reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+                           systemBusy: slow.busy,
+                           reduceMotion: slow.calm,
                            kennelDoorOutside: kennelWidth / 2 + 38.5,   // just clear of the cabin's open end (dog 72 pt wide)
                            kennelInside: -kennelWidth * 0.16 ... 0)
     }
 
     /// Heavy CPU load: 1-minute load average above 75% of the cores. LC_BUSY=1 forces it, for testing.
     var forceBusy = ProcessInfo.processInfo.environment["LC_BUSY"] != nil   // debug menu can toggle it
+
+    private var slowAt = -1e9, slowly = (hour: 12.0, busy: false, calm: false, saver: false)
+    /// What changes slowly, asked for once a second rather than every frame: on Windows each answer costs as much as drawing the pet.
+    var slow: (hour: Double, busy: Bool, calm: Bool, saver: Bool) {
+        let now = CACurrentMediaTime()
+        if now - slowAt >= 1 {
+            slowAt = now
+            slowly = (clockHour, systemBusy(), NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, ProcessInfo.processInfo.isLowPowerModeEnabled)
+        }
+        return slowly
+    }
 
     func systemBusy() -> Bool {
         if forceBusy { return true }
@@ -415,7 +426,7 @@ import PetCore
         if DogSprite.isLizard { interval = lizardInterval(p, else: interval) }
         if p.twitch { interval = 1.0 / 8 }                  // dreaming: paddling paws
         if isHidden || occluded { interval = 1.0 }
-        if ProcessInfo.processInfo.isLowPowerModeEnabled { interval = max(interval, 1.0 / 10) }
+        if slow.saver { interval = max(interval, 1.0 / 10) }
         let t = Timer(fire: Date(timeIntervalSinceNow: interval), interval: 0, repeats: false) {   // Timer(timeInterval:) fires at once on Windows
             [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
         t.tolerance = interval * 0.2

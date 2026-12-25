@@ -128,12 +128,20 @@ import WinSDK
     static func rebuildAll() { for p in all where p.visible { p.orderFrontRegardless() } }
 
     /// Where clicks are caught (points from the top left): the pet, or nowhere.
-    var clickArea: CGRect? { didSet { if clickArea != oldValue { placeCatcher() } } }
+    /// Moving a window is the dearest part of a frame, so it follows a walking pet in steps of a few points.
+    var clickArea: CGRect? {
+        didSet {
+            if let a = clickArea, let b = caught, a.size == b.size, abs(a.minX - b.minX) < 8, abs(a.minY - b.minY) < 8 { return }
+            if clickArea != caught { placeCatcher() }
+        }
+    }
+    private var caught: CGRect?   // where the catcher is
     private func placeCatcher() {
         guard let catcher else { return }
+        caught = clickArea
         guard visible, let a = clickArea else { ShowWindow(catcher, SW_HIDE); return }
         let k = Display.scale
-        SetWindowPos(catcher, nil, Int32(a.minX * k), Int32(a.minY * k), Int32(a.width * k), Int32(a.height * k), UINT(SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_SHOWWINDOW))
+        SetWindowPos(catcher, nil, Int32(a.minX * k), Int32(a.minY * k), Int32(a.width * k), Int32(a.height * k), UINT(SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOREDRAW | SWP_NOCOPYBITS | SWP_NOSENDCHANGING | (IsWindowVisible(catcher) ? 0 : SWP_SHOWWINDOW)))
     }
 
     /// Puts what changed on screen. Runs itself again while an animation (the z's) is playing.

@@ -43,7 +43,9 @@ public enum Store {
         guard !readOnly.contains(dog) else { return }
         let url = url(dog)
         do {
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if !FileManager.default.fileExists(atPath: url.deletingLastPathComponent().path) {   // asking is much cheaper on Windows
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            }
             try JSONEncoder().encode(Saved(savedAt: Date(), state: state)).write(to: url, options: .atomic)
         } catch {
             NSLog("LittleCompanion: save failed: \(error)")

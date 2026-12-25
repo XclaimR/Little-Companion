@@ -25,7 +25,7 @@ extension World {
                 .map { Win(id: $0.id, box: Box(x: $0.rect.minX, y: $0.rect.minY, w: $0.rect.width, h: $0.rect.height)) }
         }
         var e = Environment(minX: Double(minX), maxX: Double(maxX), hour: hour, userIdle: idle, cursorX: nil,
-                            systemBusy: systemBusy(), reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+                            systemBusy: slow.busy, reduceMotion: slow.calm)
         if c.x >= 0 && c.x <= screenW && c.y >= 0 && c.y <= screenH { e.cursorX = Double(c.x); e.cursorY = Double(c.y) }   // anywhere on its screen
         e.floorY = Double(floorY)
         e.topY = NSScreen.screens.first.map { Double($0.frame.maxY - $0.visibleFrame.maxY) } ?? 25
@@ -89,7 +89,7 @@ extension World {
 
     func renderBird(_ p: Pose) {
         let t = CACurrentMediaTime()
-        let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let calm = slow.calm
         let swinging = p.act == .swing && p.flight == nil && brain.perch == "swing"
         let ringing = p.act == .bell && p.flight == nil && brain.perch == "bell"
         let swingA: CGFloat = swinging && !calm ? CGFloat(sin(t * 2.4) * 0.3) : 0
@@ -231,7 +231,7 @@ extension World {
         if glint.isHidden == show { glint.isHidden = !show }
         let gp = CGPoint(x: (treeX + CGFloat(Oak.entrance.dx) - 2 * pp).rounded(), y: (screenH - floorY + CGFloat(Oak.entrance.h) - pp).rounded())
         if glint.position != gp { glint.position = gp }
-        let lit = Oak.lit(clockHour)
+        let lit = Oak.lit(slow.hour)
         let lantern = lanternLayer ?? {
             let l = CALayer(); l.magnificationFilter = .nearest; l.zPosition = 0.5; l.anchorPoint = CGPoint(x: 0.5, y: 1)
             root.addSublayer(l); lanternLayer = l
@@ -260,7 +260,7 @@ extension World {
             glowLayer = l
             return l
         }()
-        let hour = clockHour
+        let hour = slow.hour
         let evening = hour >= 18 || hour < 6
         let lampOn = p.inKennel && evening && (p.anim != .sleep || now - (houseEnteredAt ?? now) < 90)   // settling in, then lights out
         if glow.isHidden == lampOn { glow.isHidden = !lampOn }

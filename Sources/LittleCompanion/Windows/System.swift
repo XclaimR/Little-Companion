@@ -26,11 +26,16 @@ struct NSScreen {
 enum Display {
     /// Device pixels per point. An art pixel is 1.5 points and must be a whole number of device pixels: 2 at 100 %, 3 at 150 %, 4 at 200 %.
     /// That also makes a pet the same share of the screen as on a Mac.
+    /// Asked for several times a tick, so it's remembered until the display changes.
     static var scale: Double {
+        if let known { return known }
         var dpi: UINT = 96, y: UINT = 96
         GetDpiForMonitor(MonitorFromPoint(POINT(x: 0, y: 0), DWORD(MONITOR_DEFAULTTOPRIMARY)), MDT_EFFECTIVE_DPI, &dpi, &y)
-        return max(1, (2 * Double(dpi) / 96).rounded()) / Double(DogSprite.pointsPerPixel)
+        let scale = max(1, (2 * Double(dpi) / 96).rounded()) / Double(DogSprite.pointsPerPixel)
+        known = scale
+        return scale
     }
+    nonisolated(unsafe) static var known: Double?
 }
 
 struct NSEvent {
