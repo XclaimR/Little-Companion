@@ -4,17 +4,17 @@
 
 # Little Companion
 
-**A tiny pixel-art dog, bird or owl that lives on your Mac's screen, and minds its own business.**
+**A tiny pixel-art dog, cat, bird, owl or lizard that lives on your screen, and minds its own business.**
 
-[**Download for macOS**](https://github.com/XclaimR/Little-Companion/releases/latest) · macOS 14 Sonoma or later · Apple silicon & Intel · free and open source
+[**Download for macOS or Windows**](https://github.com/XclaimR/Little-Companion/releases/latest) · macOS 14 Sonoma or later (Apple silicon & Intel) · Windows 11 · free and open source
 
 <img src="docs/hero.gif" width="900" alt="A beagle trots across the desktop, wags, jumps and sits facing you, while a shiba naps in a bed beside the kennel">
 
 </div>
 
-Little Companion isn't a game and it isn't a to-do list with a mascot. There's nothing to feed on a timer, no notifications, and nothing to keep alive. It's closer to having a real dog asleep in the corner of the room while you work, or a bird perched on the edge of your screen. A dog naps, wanders off to sniff its toys, chases a ball for a minute, follows your cursor when it's curious, and sometimes just sits and looks at you, wagging its tail. A bird hops, preens and flutters up to sit on top of your windows. An owl sleeps the day away in its oak and comes out after dark.
+Little Companion isn't a game and it isn't a to-do list with a mascot. There's nothing to feed on a timer, no notifications, and nothing to keep alive. It's closer to having a real dog asleep in the corner of the room while you work, or a bird perched on the edge of your screen. A dog naps, wanders off to sniff its toys, chases a ball for a minute, follows your cursor when it's curious, and sometimes just sits and looks at you, wagging its tail. A bird hops, preens and flutters up to sit on top of your windows. An owl sleeps the day away in its oak and comes out after dark. A cat climbs onto your windows and knocks its toys off them, and a lizard basks under its lamp.
 
-It lives on the desktop layer, under your windows. It never steals focus, never blocks a click and makes no sound. You can forget it's there, and that's the point.
+It lives on the desktop layer, under your windows (only a lizard sometimes crawls across the glass in front of them, and it keeps out of your way). It never steals focus, never blocks a click and makes no sound. You can forget it's there, and that's the point.
 
 ## Watch the film
 
@@ -60,6 +60,31 @@ The night shift. Owls live in a hollow oak with a lantern that glows from dusk t
 - **Owl things:** sitting by the lantern, swivelling its head right round, following your cursor with its eyes, and a silent "hoo" at dusk and dawn.
 - Click a sleeping owl by day and you get a slow, unimpressed look, then back to sleep.
 
+## Meet the cats
+
+Cats live around a cat tree with a scratching post, a cubby to hide in and a perch to nap on. They ignore you at first; affection is earned over days.
+
+| <img src="docs/cat-miso.gif" width="150" alt="Miso the orange tabby"> | <img src="docs/cat-inky.gif" width="150" alt="Inky the tuxedo"> | <img src="docs/cat-clover.gif" width="150" alt="Clover the calico"> | <img src="docs/cat-earl.gif" width="150" alt="Earl the Siamese"> |
+|:---:|:---:|:---:|:---:|
+| **Miso**<br>orange tabby | **Inky**<br>tuxedo | **Clover**<br>calico | **Earl**<br>Siamese |
+
+- **Up on your windows.** A cat hops from its tree to a window top, sometimes carrying a toy, and knocks things off to watch them fall. Drag the window and it crouches and holds on; close it and it falls, usually on its feet.
+- **You and the cat:** a click might get a slow blink, a belly roll or a flick of the tail, depending on its mood. A playful one stalks a slow cursor and pounces just short of it.
+- **Cat things:** kneading, loafing, scratching the post, chasing a butterfly it mostly misses, and zoomies at night.
+
+## Meet the lizards
+
+Lizards live around a wild rock under a basking lamp, with a cork tube, a half log and a branch growing in from the edge of the screen. Zest and Disco are up by day; Rumble, Gremlin and Duchess by night.
+
+| <img src="docs/lizard-zest.gif" width="150" alt="Zest the giant day gecko"> | <img src="docs/lizard-rumble.gif" width="150" alt="Rumble the tokay gecko"> | <img src="docs/lizard-gremlin.gif" width="150" alt="Gremlin the gargoyle gecko"> | <img src="docs/lizard-disco.gif" width="150" alt="Disco the green anole"> | <img src="docs/lizard-duchess.gif" width="150" alt="Duchess the crested gecko"> |
+|:---:|:---:|:---:|:---:|:---:|
+| **Zest**<br>giant day gecko | **Rumble**<br>tokay gecko | **Gremlin**<br>gargoyle gecko | **Disco**<br>green anole | **Duchess**<br>crested gecko |
+
+- **Three ways to get about:** along the grass, up the wallpaper behind your windows, and now and then across the glass in front of them, belly to you. On the glass it keeps off the window you're using, and it stays away while you're typing or in a full-screen app.
+- **Basking and hunting:** they warm up on the rock, then stalk crickets and moths and lick up water droplets.
+- **Taming:** wild at first, a lizard gets used to you over days. Then a click gets a look and a lick, or a flash of Disco's pink throat fan.
+- **Lizard things:** licking an eye, shedding in patches, head bobs, Rumble's silent "to-KAY!", and, after a really big fright, a dropped tail that grows back.
+
 ## Things you'll catch the dogs doing
 
 <img src="docs/moments.png" width="900" alt="Ollie: napping belly-up, carrying a ball, shaking a plush toy, sitting facing you, scratching an ear, jumping, after a tumble, sitting facing away">
@@ -70,36 +95,48 @@ The night shift. Owls live in a hollow oak with a lantern that glows from dusk t
 - **Wagging** when they're happy, more when they're looking at you.
 - **Grooming**: licking a paw, scratching an ear.
 - **Zoomies**, jumps, the odd stumble if they're clumsy, and a sheepish look back afterwards.
-- **Heading into the kennel** when your Mac is working hard, so they're out of the way, and coming back out once it's calm.
+- **Heading into the kennel** when your computer is working hard, so they're out of the way, and coming back out once it's calm.
 
 ## Install
 
-1. Download **LittleCompanion-x.y.z.zip** from the [latest release](https://github.com/XclaimR/Little-Companion/releases/latest) and open it.
+### On a Mac
+
+1. Download **LittleCompanion-vX.Y.Z.zip** from the [latest release](https://github.com/XclaimR/Little-Companion/releases/latest) and open it.
 2. Drag **Little Companion** into your **Applications** folder and open it.
 3. The first time, macOS may say it can't check the app for malicious software, because the app isn't notarized by Apple. Click **Done**, then open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to Little Companion. You only need to do this once.
 
-Your pet appears at the bottom of the screen, just above the Dock. Everything else is in the 🐾 menu-bar icon:
+To uninstall, quit from the 🐾 menu and drag the app to the Trash. Saved pets live in `~/Library/Application Support/LittleCompanion` if you want to remove them too.
 
-- **Change pet**: Dogs ▸ Ollie, Biscuit, Mochi, Bean, Pepper · Birds ▸ Mango, Pearl, Kiwi, Sunny · Owls ▸ Moth, Pip, Hedwig, Bramble.
+### On Windows 11 (new)
+
+1. Download **LittleCompanion-vX.Y.Z-windows-x64.zip** from the [latest release](https://github.com/XclaimR/Little-Companion/releases/latest) (**-arm64** if your PC has a Snapdragon or other Arm processor).
+2. Right-click it, choose **Extract All**, and open **LittleCompanion.exe** in the **Little Companion** folder. There's nothing else to install.
+3. It isn't code-signed, so the first time Windows may say it protected your PC: choose **More info**, then **Run anyway**.
+
+The 🐾 is in the notification area by the clock; it may be under the **^**. To uninstall, turn off **Open at login**, quit, and delete the folder. Saved pets live in `%LOCALAPPDATA%\LittleCompanion`, and which pet you chose in `%LOCALAPPDATA%\LittleCompanion.exe.plist`, if you want to remove them too.
+
+### The 🐾 menu
+
+Your pet appears at the bottom of the screen, just above the Dock or taskbar. Everything else is in the 🐾 menu:
+
+- **Change pet**: Dogs ▸ Ollie, Biscuit, Mochi, Bean, Pepper · Birds ▸ Mango, Pearl, Kiwi, Sunny · Owls ▸ Moth, Pip, Hedwig, Bramble · Cats ▸ Miso, Inky, Clover, Earl · Lizards ▸ Zest, Rumble, Gremlin, Disco, Duchess.
 - **Hide for an hour**: out of sight for a screen share or a demo. Your pet keeps living meanwhile.
 - **Open at login**: so your pet is there every morning.
 - **Quit**: your pet's life is saved and picks up where it left off.
 
-To uninstall, quit from the 🐾 menu and drag the app to the Trash. Saved pets live in `~/Library/Application Support/LittleCompanion` if you want to remove them too.
-
 ## FAQ
 
-**Will it slow my Mac down?**
-No. It's native Swift and Core Animation, at about 0.6% CPU while walking and close to zero while asleep. When your Mac is busy, the dog goes into its kennel, the bird into its birdhouse, or the owl into its hollow.
+**Will it slow my computer down?**
+No. It's native Swift, at about 0.6% CPU on a Mac (2% of one core on Windows) while it's busy, and close to zero while asleep. When your computer is busy, the dog goes into its kennel, the bird into its birdhouse, or the owl into its hollow.
 
 **Does it collect any data or go online?**
-No. There's no network code at all. Everything stays in one file on your Mac.
+No. There's no network code at all. Everything stays in small files on your computer.
 
 **Can I pick it up, drag it or tell it what to do?**
 No, on purpose. It's a little living thing, not a toy you control. Clicking near a sleeping pet may wake it, and it notices your cursor, but it decides for itself.
 
-**Does the bird need any permissions to sit on my windows?**
-No. macOS tells every app where windows are, without any permission. The bird never sees what's inside them.
+**Do pets need any permissions to sit on my windows?**
+No. macOS and Windows tell every app where windows are, without any permission. Your pet never sees what's inside them.
 
 **It hasn't moved for ages.**
 It's probably asleep. Pets sleep a lot, especially at night and after lunch. Owls are the other way round: they sleep all day.
@@ -117,12 +154,12 @@ swift run -c release LittleCompanion
 To make the double-clickable app and a zip for a release:
 
 ```sh
-scripts/package.sh v0.3.0     # dist/Little Companion.app and dist/LittleCompanion-v0.3.0.zip
+scripts/package.sh v0.4.0     # dist/Little Companion.app and dist/LittleCompanion-v0.4.0.zip
 ```
 
-### Windows (new, not in a release yet)
+### On Windows
 
-The same pets run on Windows 11. You need [Swift for Windows](https://www.swift.org/install/windows/) and the Visual Studio components it asks for:
+You need [Swift for Windows](https://www.swift.org/install/windows/) and the Visual Studio components it asks for:
 
 ```powershell
 winget install --id Microsoft.VisualStudio.2022.Community --exact --force --custom "--add Microsoft.VisualStudio.Component.Windows11SDK.22621 --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.VC.Tools.ARM64" --source winget
@@ -136,13 +173,11 @@ swift run -c release LittleCompanion                                            
 powershell -ExecutionPolicy Bypass -File scripts\package.ps1 v0.4.0             # dist\LittleCompanion-v0.4.0-windows-<x64 or arm64>.zip
 ```
 
-To use the packaged app, unzip it anywhere and open **LittleCompanion.exe** in the **Little Companion** folder; there's nothing else to install. It isn't code-signed, so the first time Windows may say it protected your PC: choose **More info**, then **Run anyway**. The menu is the paw in the notification area (it may be under the **^**), and saved pets live in `%LOCALAPPDATA%\LittleCompanion`. To uninstall, turn off **Open at login**, quit, and delete both folders and `%LOCALAPPDATA%\LittleCompanion.exe.plist` (which pet you chose).
-
 ### For developers
 
 - `swift test` runs the behaviour engine's tests. `swift run -c release simrun 4 24 1` simulates 4 dogs for 24 hours and checks invariants.
 - `LC_DEBUG=1` adds an overlay and a Test menu. `LC_SPEED=4` speeds time up. `LC_DEMO=1` runs a scripted tour. `LC_TOP=1` draws above your windows, for recording.
-- The art is generated, not hand-pasted. `python3 tools/art/ollie_sheet.py tools/art <breed>` rebuilds a dog's sprite sheet; `python3 tools/art/bird_sheet.py tools/art` rebuilds the birds and `python3 tools/art/owl_sheet.py tools/art` the owls. `python3 tools/art/readme_media.py` rebuilds the pictures in this README.
+- The art is generated, not hand-pasted. `python3 tools/art/ollie_sheet.py tools/art <breed>` rebuilds a dog's sprite sheet; `python3 tools/art/bird_sheet.py tools/art` rebuilds the birds `owl_sheet.py` the owls, `cat_sheet.py` the cats and `lizard_sheet.py` the lizards. `python3 tools/art/readme_media.py` rebuilds the pictures in this README.
 - [DESIGN.md](DESIGN.md) covers the design, how the behaviour engine thinks, and the roadmap.
 
 ## Contributing

@@ -163,6 +163,32 @@ def owl_portraits(sheets):
             frames.append(scaled(c, 3))
         gif(frames, DOCS + f'owl-{name}.gif', 6)
 
+def cat_portraits(sheets):
+    """Each cat: pads in, sits facing you with a slow blink, then curls up in a loaf."""
+    for name, s in sheets.items():
+        frames = []
+        for i in range(30):
+            c = Canvas(64, 40, CREAM)
+            if i < 12: dog(c, s, 53 + i % 4, 10 + i * 2, 38)
+            elif i < 24: dog(c, s, {17: 30, 18: 31, 19: 31, 20: 30}.get(i, 29), 32, 38)
+            else: dog(c, s, 4, 32, 38)
+            frames.append(scaled(c, 3))
+        gif(frames, DOCS + f'cat-{name}.gif', 6)
+
+def lizard_portraits(sheets):
+    """Each lizard: scuttles in, licks its eye (Disco flashes his throat fan), then its belly on the glass."""
+    def liz(c, s, f, x, y): c.blit(s, f * 48, 0, 48, 48, int(x - 24), int(y - 46))
+    for name, s in sheets.items():
+        frames = []
+        for i in range(30):
+            c = Canvas(64, 50, CREAM)
+            if i < 9: liz(c, s, 1 + i % 4, 14 + i * 2, 48)
+            elif i < 11: liz(c, s, 0, 32, 48)
+            elif i < 18: liz(c, s, (15 if name == 'disco' else 9) + i % 2, 32, 48)
+            else: liz(c, s, 28 + i % 4 if i < 26 else 27, 32, 47)
+            frames.append(scaled(c, 3))
+        gif(frames, DOCS + f'lizard-{name}.gif', 6)
+
 def moments(sheet):
     picks = [19, 23, 44, 11, 79, 72, 76, 15]   # belly-up nap, ball carry, plush shake, sit facing you, ear scratch, jump, tumble, sit facing away
     c = Canvas(len(picks) * 52 + 4, 40, CREAM)
@@ -200,4 +226,6 @@ if __name__ == '__main__':
     moments(sheets['ollie']); portraits(sheets); hero(sheets, objs, atlas)
     bird_portraits({n: load(RES + n + '.png') for n in ('mango', 'pearl', 'kiwi', 'sunny')})
     owl_portraits({n: load(RES + n + '.png') for n in ('moth', 'pip', 'hedwig', 'bramble')})
+    cat_portraits({n: load(RES + n + '.png') for n in ('miso', 'inky', 'clover', 'earl')})
+    lizard_portraits({n: load(RES + n + '.png') for n in ('zest', 'rumble', 'gremlin', 'disco', 'duchess')})
     print(sorted(os.listdir(DOCS)))

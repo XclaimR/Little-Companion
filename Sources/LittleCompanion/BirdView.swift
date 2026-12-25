@@ -154,6 +154,7 @@ extension World {
         case .moth: Int(t * 10) % 2 == 0 ? "mothA" : "mothB"
         case .beetle: Int(t * 8) % 2 == 0 ? "beetleA" : "beetleB"
         case .butterfly: Int(t * 7) % 2 == 0 ? "butterflyA" : "butterflyB"   // a cat's
+        case .cricket: "lizCricket0"   // a lizard's (drawn by its own view)
         }
         let (img, size) = ObjectSprite.image(id: art, kind: art)
         if l.bounds.size != size { l.bounds = CGRect(origin: .zero, size: size) }

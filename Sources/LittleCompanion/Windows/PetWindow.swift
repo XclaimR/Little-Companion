@@ -11,6 +11,7 @@ import WinSDK
     private var window: HWND?, catcher: HWND?
     private var dc: HDC?, bitmap: HBITMAP?, canvas: Canvas?
     private var frame: CGRect, visible = false, frames: Timer?
+    var isVisible: Bool { visible }
     private let onTop: Bool
     var contentView: ClickView? { didSet { contentView?.layer?.bounds.size = frame.size } }
 

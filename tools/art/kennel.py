@@ -96,6 +96,10 @@ if __name__ == '__main__':
     grids.update(owl_home.grids()); KEYS.update(owl_home.KEYS)
     import cat_home    # and a cat's after that
     grids.update(cat_home.grids()); KEYS.update(cat_home.KEYS)
+    import lizard_home # and the lizards' (their colours are hex already: KEYS map straight to them)
+    for name, rows in lizard_home.build().items():
+        key = 'liz' + ''.join(p.title() for p in name.split('_'))
+        grids[key] = [[None if ch == '.' else ch for ch in row] for row in rows]; KEYS[key] = lizard_home.PAL
     order = list(grids)
     H = max(len(g) for g in grids.values()); gap = 2
     rects, x = {}, 0
@@ -107,7 +111,7 @@ if __name__ == '__main__':
         x0, y0, _, _ = rects[k]
         for y, row in enumerate(grids[k]):
             for i, ch in enumerate(row):
-                if ch: hx = hexes[KEYS[k][ch]]; px[y0 + y][x0 + i] = tuple(int(hx[j:j + 2], 16) for j in (1, 3, 5)) + (255,)
+                if ch: hx = KEYS[k][ch]; hx = hexes.get(hx, hx); px[y0 + y][x0 + i] = tuple(int(hx[j:j + 2], 16) for j in (1, 3, 5)) + (255,)
     raw = b''.join(b'\x00' + bytes(sum(r, ())) for r in px)
     def chunk(t, d): return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
     open(res + '/objects.png', 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', W, H, 8, 6, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b''))

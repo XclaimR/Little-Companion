@@ -28,6 +28,11 @@ public final class CGImage: Equatable, @unchecked Sendable {
         return CGImage(width: width, height: height, pixels: out)
     }
 
+    /// Only the part right of column `x` and above row `y`; the rest cleared.
+    public func keeping(right x: Int, above y: Int) -> CGImage {
+        CGImage(width: width, height: height, pixels: pixels.enumerated().map { $0 % width >= x && $0 / width < y ? $1 : 0 })
+    }
+
     /// The same shape in one flat colour.
     public func silhouette(_ c: CGColor) -> CGImage { CGImage(width: width, height: height, pixels: pixels.map { c.premultiplied(coverage: Double($0 >> 24) / 255) }) }
 

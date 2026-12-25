@@ -145,12 +145,12 @@ Unlock/purchase economy, multi-monitor, sound, dragging the dog, settings beyond
 
 ## Windows
 
-One code base. `PetCore` and the views (`World`, `BirdView`, `CatView`, `DogSprite`) are the same files on both systems. Windows adds:
+One code base. `PetCore` and the views (`World`, `BirdView`, `CatView`, `LizardView`, `DogSprite`) are the same files on both systems. Windows adds:
 
 - `Sources/PetCanvas/` — the part of Core Animation the views use (`CALayer`, `CATextLayer`, …, same names), drawn in software. It redraws only what changed. It has no Windows code, so its tests run on a Mac too.
 - `Sources/LittleCompanion/Windows/` — `PetWindow.swift` (the see-through window), `App.swift` (start-up, the message loop, the paw and its menu, open at login) and `System.swift` (Windows' answers to what `World` asks macOS).
 
-**Adding a species:** write its engine and view as usual and add it to `DogSprite.groups`; both menus follow. If its view needs a bit of Core Animation or AppKit that `PetCanvas` or `System.swift` doesn't have, the Windows build says so: add it there. (Lizards will need a clipped `CGImage` for the regrowing tail, a second `DesktopPanel` in front of the windows, and "typing now" for `busyHands`, which Windows can't tell from other input without a keyboard hook: use any input.)
+**Adding a species:** write its engine and view as usual and add it to `DogSprite.groups`; both menus follow. If its view needs a bit of Core Animation or AppKit that `PetCanvas` or `System.swift` doesn't have, the Windows build says so: add it there.
 
 | On a Mac | On Windows |
 |---|---|
@@ -160,7 +160,8 @@ One code base. `PetCore` and the views (`World`, `BirdView`, `CatView`, `DogSpri
 | points; art at 1.5 pt | points of 1⅓ pixels at 100 % scaling, so an art pixel is a whole 2, 3 or 4 pixels at 100, 150 or 200 % |
 | `CGWindowListCopyWindowInfo` | `EnumWindows` + `DwmGetWindowAttribute` (skips cloaked, tool, click-through windows) |
 | Dock / menu bar edges | the work area (taskbar) |
-| `CGEventSource` idle time, `NSEvent.mouseLocation` | `GetLastInputInfo`, `GetCursorPos` |
+| `CGEventSource` idle time, `NSEvent.mouseLocation` | `GetLastInputInfo`, `GetCursorPos`; input while the cursor stays put counts as typing (Windows doesn't say which kind it was) |
+| a lizard's glass panel, in front of the windows | a second `DesktopPanel`, topmost, shown only while something is on the glass |
 | load average | `GetSystemTimes`, smoothed over a minute |
 | Reduce Motion, Low Power Mode | Animation effects off, Battery saver |
 | sleep, screens asleep, session locked | `WM_POWERBROADCAST`, console display state (locking turns the display off soon after) |

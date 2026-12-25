@@ -19,7 +19,9 @@ import PetCore
     var glowLayer: CALayer?, houseEnteredAt: CFTimeInterval?             // the birdhouse window's evening lamp
     var glintLayer: CALayer?, lanternLayer: CALayer?, preyLayer: CALayer?   // an owl's: its eyes glinting in the knothole, its lantern, its prey
     var windows: [Win] = [], windowsAt: CFTimeInterval = 0              // other apps' windows, polled for a bird or a cat
-    var catLayers: [String: CALayer] = [:]   // a cat's: its cubby front, wand, yarn trail and dust
+    var catLayers: [String: CALayer] = [:]   // a cat's: its cubby front, wand, yarn trail and dust (and a lizard's home pieces)
+    var glassPanel: DesktopPanel?            // a lizard on the glass: a panel in front of the windows, only while it's there
+    var lizardCache: [String: CGImage] = [:] // a lizard's frames with the tail cleared past its stub, or just its head out of a hide
     #if os(macOS)
     var testWindow: NSWindow?                // LC_DEMO=windows: a window for the cat to get up on
     #endif
@@ -152,6 +154,10 @@ import PetCore
             for (at, act, target) in [(24.0, Act.swing, nil), (40, .bell, nil), (50, .splash, "birdbath"), (60, .eat, "seeds"), (72, .carry, "rattan"), (100, .sleep, "house")] as [(TimeInterval, Act, String?)] {
                 Timer.scheduledTimer(withTimeInterval: at, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.test(act, target) } }
             }
+        } else if ProcessInfo.processInfo.environment["LC_DEMO"] != nil && DogSprite.isLizard {   // a lizard's tour: its rock, the branch, the wall, the glass, a bug, you
+            for (i, at) in [2, 14, 40, 66, 92, 118, 136, 146, 156, 162, 172, 184].enumerated() {
+                Timer.scheduledTimer(withTimeInterval: TimeInterval(at), repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.lizardTour(i) } }
+            }
         } else if ProcessInfo.processInfo.environment["LC_DEMO"] == "windows" && DogSprite.isCat {   // (Mac only) a cat and a window: up, knocking things off, riding, falling
             for (i, at) in [3, 20, 40, 75, 95, 110].enumerated() {
                 Timer.scheduledTimer(withTimeInterval: TimeInterval(at), repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.windowTour(i) } }
@@ -177,11 +183,16 @@ import PetCore
 
     /// A dog's saved life, or a newly adopted one (new hidden personality) living in the same home. The home is tidied either way.
     static func loadBrain(_ dog: String, home: [PetObject]?, minX: Double, maxX: Double) -> Pet {
-        let species: Species = DogSprite.isOwl ? .owl : DogSprite.isBird ? .bird : DogSprite.isCat ? .cat : .dog
+        let species: Species = DogSprite.isOwl ? .owl : DogSprite.isBird ? .bird : DogSprite.isCat ? .cat : DogSprite.isLizard ? .lizard : .dog
         var b: Pet
         if let saved = Pet.load(dog, species: species) {
             b = saved.pet
             b.resume(afterOffline: Date().timeIntervalSince(saved.savedAt))
+        } else if DogSprite.isLizard {   // a new lizard arrives at its own rock (wild at first)
+            b = Pet(seed: UInt64.random(in: 1...UInt64.max), species: .lizard)
+            b.withLizard { $0.adoptLizard(dog) }
+            b.objects = lizardHome(minX: minX, maxX: maxX)
+            b.x = minX + 420
         } else if DogSprite.isCat {   // a new cat arrives at its own tree
             b = Pet(seed: UInt64.random(in: 1...UInt64.max), species: .cat)
             b.withCat { $0.adoptCat(dog) }
@@ -205,6 +216,7 @@ import PetCore
     /// Keeps the home inside the floor: a dog's tidied round its kennel, a bird's tree pinned at the right end.
     static func tidy(_ objects: inout [PetObject], minX: Double, maxX: Double) {
         if DogSprite.isCat { repairCatHome(&objects, minX: minX, maxX: maxX); return }
+        if DogSprite.isLizard { repairLizardHome(&objects, minX: minX, maxX: maxX); return }
         if DogSprite.isOwl { repairOwlHome(&objects, maxX: maxX); return }
         if DogSprite.isBird { repairBirdHome(&objects, maxX: maxX); return }
         repairHome(&objects, minX: minX, maxX: maxX) { Double(ObjectSprite.image(id: $0.id, kind: $0.kind.rawValue).1.width) / 2 }
@@ -214,18 +226,20 @@ import PetCore
     func switchDog(to dog: String) {
         guard dog != DogSprite.dog else { return }
         save()
-        let wasBird = DogSprite.isBird, wasOwl = DogSprite.isOwl, wasCat = DogSprite.isCat
+        let wasBird = DogSprite.isBird, wasOwl = DogSprite.isOwl, wasCat = DogSprite.isCat, wasLizard = DogSprite.isLizard
         let home = brain.objects
         DogSprite.dog = dog
         UserDefaults.standard.set(dog, forKey: "dog")
         UserDefaults.standard.synchronize()   // Windows doesn't write it to disk by itself
-        let sameKind = wasBird == DogSprite.isBird && wasOwl == DogSprite.isOwl && wasCat == DogSprite.isCat
+        let sameKind = wasBird == DogSprite.isBird && wasOwl == DogSprite.isOwl && wasCat == DogSprite.isCat && wasLizard == DogSprite.isLizard
         brain = Self.loadBrain(dog, home: sameKind ? home : nil, minX: Double(minX), maxX: Double(maxX))   // a new dog moves into the old dog's home
         spriteKey = ""; dogOrigin = CGPoint(x: -1, y: -1); dogTilt = 0
+        lizardCache = [:]
         dogLayer.setAffineTransform(.identity)
         dogLayer.bounds = CGRect(origin: .zero, size: DogSprite.size)
         if !sameKind {   // another species: rebuild the home's layers
             for l in Array(objectLayers.values) + Array(bedRims.values) + Array(catLayers.values) + [kennelFront, swingLayer, bellLayer, holeLayer, glowLayer, glintLayer, lanternLayer, preyLayer].compactMap({ $0 }) { l.removeFromSuperlayer() }
+            leaveGlass()
             objectLayers = [:]; objectArt = [:]; bedRims = [:]; catLayers = [:]; kennelFront = nil; swingLayer = nil; bellLayer = nil; holeLayer = nil; glowLayer = nil; glintLayer = nil; lanternLayer = nil; preyLayer = nil
         }
         render()
@@ -264,6 +278,8 @@ import PetCore
         screenFrame = g.frame; floorY = g.floor; minX = g.minX; maxX = g.maxX
         panel.setFrame(g.frame, display: false)
         panel.contentView?.frame = NSRect(origin: .zero, size: g.frame.size)
+        glassPanel?.setFrame(g.frame, display: false)
+        glassPanel?.contentView?.frame = NSRect(origin: .zero, size: g.frame.size)
         var objects = brain.objects
         Self.tidy(&objects, minX: Double(minX), maxX: Double(maxX))
         brain.objects = objects
@@ -277,7 +293,7 @@ import PetCore
     /// Out of sight for a while (screen sharing, a demo): the dog keeps living, just not on screen.
     func hide(for secs: TimeInterval) {
         hiddenUntil = Date().addingTimeInterval(secs)
-        panel.orderOut(nil)
+        panel.orderOut(nil); glassPanel?.orderOut(nil)
         onStateChange?()
     }
 
@@ -335,6 +351,7 @@ import PetCore
         // kCGAnyInputEventType: seconds since any keyboard/mouse input. Needs no permission.
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
         let onScreen = c.x >= 0 && c.x <= screenW
+        if DogSprite.isLizard { return lizardEnvironment(cursor: c, idle: idle) }
         if DogSprite.isBird || DogSprite.isCat { return birdEnvironment(cursor: c, idle: idle, hour: clockHour) }   // cats get about the desktop too
         return Environment(minX: Double(minX), maxX: Double(maxX),
                            hour: clockHour,
@@ -395,6 +412,7 @@ import PetCore
         if p.hidden { interval = 1.0 }                      // inside the kennel: nothing to draw
         if DogSprite.isBird { interval = birdInterval(p, else: interval) }
         if DogSprite.isCat { interval = catInterval(p, else: interval) }
+        if DogSprite.isLizard { interval = lizardInterval(p, else: interval) }
         if p.twitch { interval = 1.0 / 8 }                  // dreaming: paddling paws
         if isHidden || occluded { interval = 1.0 }
         if ProcessInfo.processInfo.isLowPowerModeEnabled { interval = max(interval, 1.0 / 10) }
@@ -468,6 +486,7 @@ import PetCore
     func render(_ p: Pose) {
         if DogSprite.isBird { renderBird(p); return }
         if DogSprite.isCat { renderCat(p); return }
+        if DogSprite.isLizard { renderLizard(p); return }
         let r = dogRect(p)
         lastPose = p; lastRect = r
         let t = CACurrentMediaTime()
@@ -669,11 +688,14 @@ import PetCore
     func updateHitTest() {
         let p = lastPose
         let area = lastRect.insetBy(dx: -4, dy: -12), awake = !isHidden && p.map { !$0.hidden && !$0.inKennel } == true
+        let onGlass = p?.glass == true && glassPanel != nil   // on the glass, clicks go to the panel in front of the windows
         #if os(macOS)
         let hit = awake && area.contains(cursor)
-        if panel.ignoresMouseEvents == hit { panel.ignoresMouseEvents = !hit }
+        if panel.ignoresMouseEvents == (hit && !onGlass) { panel.ignoresMouseEvents = !(hit && !onGlass) }
+        if let g = glassPanel, g.ignoresMouseEvents == (hit && onGlass) { g.ignoresMouseEvents = !(hit && onGlass) }
         #else
-        panel.clickArea = awake ? area : nil   // Windows catches clicks with a second, invisible window just over the pet
+        panel.clickArea = awake && !onGlass ? area : nil   // Windows catches clicks with a second, invisible window just over the pet
+        glassPanel?.clickArea = awake && onGlass ? area : nil
         #endif
     }
 

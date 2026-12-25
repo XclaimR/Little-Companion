@@ -46,14 +46,21 @@ struct NSEvent {
     static func addLocalMonitorForEvents(matching: Mask, handler: (NSEvent) -> NSEvent?) {}
 }
 
-struct CGEventType { init?(rawValue: UInt32) {} }
+enum CGEventType { case any, keyDown; init?(rawValue: UInt32) { self = .any } }
+@MainActor private var typing = (input: DWORD(0), cursor: POINT(), at: -1e6)
 enum CGEventSource {
     enum State { case combinedSessionState }
-    /// Seconds since any keyboard or mouse input (Windows doesn't say which kind).
-    static func secondsSinceLastEventType(_: State, eventType: CGEventType) -> Double {
+    /// Seconds since any keyboard or mouse input. Windows doesn't say which kind, so input with the cursor still counts as typing.
+    @MainActor static func secondsSinceLastEventType(_: State, eventType: CGEventType) -> Double {
         var info = LASTINPUTINFO()
         info.cbSize = UINT(MemoryLayout<LASTINPUTINFO>.size)
-        return GetLastInputInfo(&info) ? Double(GetTickCount() &- info.dwTime) / 1000 : 0
+        guard GetLastInputInfo(&info) else { return 0 }
+        guard eventType == .keyDown else { return Double(GetTickCount() &- info.dwTime) / 1000 }
+        var p = POINT()
+        GetCursorPos(&p)
+        if info.dwTime != typing.input, p.x == typing.cursor.x, p.y == typing.cursor.y { typing.at = CACurrentMediaTime() }
+        typing.input = info.dwTime; typing.cursor = p
+        return CACurrentMediaTime() - typing.at
     }
 }
 

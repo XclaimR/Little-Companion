@@ -69,6 +69,7 @@ private final class Bitmap {
     #expect(canvas.update(root).dirty.isEmpty == false && bits.all[30] == 0xFF000000)
     #expect(canvas.update(root).dirty.isEmpty)   // nothing changed: nothing redrawn
     #expect((l.contents as! PetCanvas.CGImage).mirrored().pixels == [g, r, w, b])
+    #expect((l.contents as! PetCanvas.CGImage).keeping(right: 1, above: 1).pixels == [0, g, 0, 0])
 }
 
 /// Redrawing only what changed gives the same picture as drawing it all from scratch.
