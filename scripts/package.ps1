@@ -1,6 +1,7 @@
-# Builds "Little Companion" for Windows and a zip ready to attach to a GitHub Release.
+# Builds "Little Companion" for Windows, with an installer and a zip ready to attach to a GitHub Release.
 #   powershell -ExecutionPolicy Bypass -File scripts\package.ps1 [version]
-#     -> dist\Little Companion\LittleCompanion.exe, dist\LittleCompanion-<version>-windows-<arch>.zip
+#     -> dist\Little Companion\LittleCompanion.exe, dist\LittleCompanion-<version>-windows-<arch>.zip,
+#        dist\LittleCompanion-Setup.exe (-Setup-arm64.exe on Arm), if Inno Setup 6 is installed: winget install JRSoftware.InnoSetup
 # Builds for this machine's processor. Not code-signed: a downloaded copy shows SmartScreen's warning once.
 param([string]$Version = "dev")
 $ErrorActionPreference = "Stop"
@@ -32,3 +33,10 @@ if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path $app -DestinationPath $zip
 Write-Host "done: $app"
 Write-Host "      $zip  (attach this to a GitHub Release)"
+
+$inno = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" | Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($inno) {
+    & $inno /Qp "/DVersion=$($Version -replace '^v')" "/DArch=$arch" scripts\installer.iss
+    if ($LASTEXITCODE -ne 0) { throw "the installer didn't build" }
+    Write-Host "      the installer, dist\LittleCompanion-Setup*.exe  (attach this too)"
+} else { Write-Warning "no installer: it needs Inno Setup 6 (winget install JRSoftware.InnoSetup)" }

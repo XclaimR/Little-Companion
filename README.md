@@ -101,19 +101,21 @@ Lizards live around a wild rock under a basking lamp, with a cork tube, a half l
 
 ### On a Mac
 
-1. Download **LittleCompanion-vX.Y.Z.zip** from the [latest release](https://github.com/XclaimR/Little-Companion/releases/latest) and open it.
-2. Drag **Little Companion** into your **Applications** folder and open it.
+1. Download [**LittleCompanion.dmg**](https://github.com/XclaimR/Little-Companion/releases/latest/download/LittleCompanion.dmg) and open it.
+2. Drag **Little Companion** onto the **Applications** folder beside it, then open it from Applications.
 3. The first time, macOS may say it can't check the app for malicious software, because the app isn't notarized by Apple. Click **Done**, then open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to Little Companion. You only need to do this once.
 
 To uninstall, quit from the 🐾 menu and drag the app to the Trash. Saved pets live in `~/Library/Application Support/LittleCompanion` if you want to remove them too.
 
 ### On Windows 11 (new)
 
-1. Download **LittleCompanion-vX.Y.Z-windows-x64.zip** from the [latest release](https://github.com/XclaimR/Little-Companion/releases/latest) (**-arm64** if your PC has a Snapdragon or other Arm processor).
-2. Right-click it, choose **Extract All**, and open **LittleCompanion.exe** in the **Little Companion** folder. There's nothing else to install.
-3. It isn't code-signed, so the first time Windows may say it protected your PC: choose **More info**, then **Run anyway**.
+1. Download [**LittleCompanion-Setup.exe**](https://github.com/XclaimR/Little-Companion/releases/latest/download/LittleCompanion-Setup.exe) and open it.
+2. It isn't code-signed, so Windows may say it protected your PC: choose **More info**, then **Run anyway**.
+3. Click through the setup. It installs for you only, so it doesn't need an administrator.
 
-The 🐾 is in the notification area by the clock; it may be under the **^**. To uninstall, turn off **Open at login**, quit, and delete the folder. Saved pets live in `%LOCALAPPDATA%\LittleCompanion`, and which pet you chose in `%LOCALAPPDATA%\LittleCompanion.exe.plist`, if you want to remove them too.
+The 🐾 is in the notification area by the clock; it may be under the **^**. To update, run the new setup. To uninstall, use **Settings › Apps › Installed apps**. Saved pets are kept in `%LOCALAPPDATA%\LittleCompanion`, and which pet you chose in `%LOCALAPPDATA%\LittleCompanion.exe.plist`, if you want to remove them too.
+
+Rather not install it? The [latest release](https://github.com/XclaimR/Little-Companion/releases/latest) has zips too: extract one and open **LittleCompanion.exe** (**-arm64** is for a PC with a Snapdragon or other Arm processor). To remove that copy, turn off **Open at login**, quit, and delete the folder.
 
 ### The 🐾 menu
 
@@ -151,10 +153,10 @@ cd Little-Companion
 swift run -c release LittleCompanion
 ```
 
-To make the double-clickable app and a zip for a release:
+To make the double-clickable app, and the disk image and zip for a release:
 
 ```sh
-scripts/package.sh v0.4.0     # dist/Little Companion.app and dist/LittleCompanion-v0.4.0.zip
+scripts/package.sh v0.4.0     # dist/Little Companion.app, dist/LittleCompanion.dmg and dist/LittleCompanion-v0.4.0.zip
 ```
 
 ### On Windows
@@ -164,13 +166,14 @@ You need [Swift for Windows](https://www.swift.org/install/windows/) and the Vis
 ```powershell
 winget install --id Microsoft.VisualStudio.2022.Community --exact --force --custom "--add Microsoft.VisualStudio.Component.Windows11SDK.22621 --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.VC.Tools.ARM64" --source winget
 winget install --id Swift.Toolchain -e --source winget
+winget install --id JRSoftware.InnoSetup -e --source winget                     # only for the installer
 ```
 
 Then, in a new PowerShell window in the project's folder:
 
 ```powershell
 swift run -c release LittleCompanion                                            # try it
-powershell -ExecutionPolicy Bypass -File scripts\package.ps1 v0.4.0             # dist\LittleCompanion-v0.4.0-windows-<x64 or arm64>.zip
+powershell -ExecutionPolicy Bypass -File scripts\package.ps1 v0.4.0             # the zip and LittleCompanion-Setup.exe, in dist
 ```
 
 ### For developers

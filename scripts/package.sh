@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds "Little Companion.app" and a zip ready to attach to a GitHub Release.
-#   scripts/package.sh [version]                 -> dist/Little Companion.app, dist/LittleCompanion-<version>.zip
+# Builds "Little Companion.app" with a disk image and a zip ready to attach to a GitHub Release.
+#   scripts/package.sh [version]                 -> dist/Little Companion.app, dist/LittleCompanion-<version>.zip, dist/LittleCompanion.dmg
 # Optional, for a download that opens without Gatekeeper warnings (needs an Apple Developer account):
 #   SIGN_ID="Developer ID Application: Your Name (TEAMID)"   sign with your Developer ID instead of ad-hoc
 #   NOTARY_PROFILE=<keychain profile>                         notarize and staple (xcrun notarytool store-credentials)
@@ -60,5 +60,11 @@ if [ -n "$NOTARY_PROFILE" ]; then
   xcrun stapler staple "$APP"
   rm -f "$ZIP"; ditto -c -k --keepParent "$APP" "$ZIP"
 fi
+# The disk image: the app beside a shortcut to Applications, to drag it onto.
+DMG=dist/LittleCompanion.dmg; DISK=$(mktemp -d)
+ditto "$APP" "$DISK/Little Companion.app"; ln -s /Applications "$DISK/Applications"
+hdiutil create -quiet -ov -fs HFS+ -format UDZO -volname "Little Companion" -srcfolder "$DISK" "$DMG"
+rm -rf "$DISK"
 echo "done: $APP"
-echo "      $ZIP  (attach this to a GitHub Release)"
+echo "      $DMG  (attach this to a GitHub Release)"
+echo "      $ZIP  (and this)"

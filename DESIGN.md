@@ -179,5 +179,5 @@ Swift on Windows differs in a few ways that cost time to find:
 - To build for x64 on an Arm machine use `swift build --arch x86_64`; `--triple` is silently ignored.
 
 Tried by hand on Windows 11 Pro 26H2 (Arm64, in a virtual machine): all five species, the menu, clicks and focus, perching on and riding a window, minimising it, a lizard on the glass, Win+D, an Explorer restart, changing the resolution and scaling (100, 125 and 150 %), a taskbar that hides itself, the display turning off, open at login, saving when Windows shuts down, and the packaged zip with Swift off the PATH. An x64 build also ran there, under emulation. About 0.4 % of one core asleep and 2 % busy, 10 MB of memory.
-GitHub's Windows machine (x64) builds it, runs the tests and starts it for 15 seconds.
+GitHub's Windows machine (x64) builds it, runs the tests, starts it for 15 seconds, and installs, updates and uninstalls it with the installer (`scripts/test-installer.ps1`).
 Not tried by hand: a real PC, an x64 processor, Windows 10, more than one display, scaling above 150 %, a full-screen game, battery saver, a real sleep and wake, touch.

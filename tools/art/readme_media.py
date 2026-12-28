@@ -217,9 +217,19 @@ def icon(outdir):
                     if 0 <= sx < 48 and 0 <= sy < 48 and art.px[sy][sx][3]: c.px[y][x] = art.px[sy][sx]
             c.save(f"{outdir}/icon_{base}x{base}{'@2x' if mult == 2 else ''}.png", 1)
 
+def ico(iconset, out):
+    """The same icon for Windows: a .ico holding the PNGs from icon()."""
+    import struct
+    pngs = [(n, open(f'{iconset}/icon_{name}.png', 'rb').read()) for n, name in ((16, '16x16'), (32, '32x32'), (64, '32x32@2x'), (256, '256x256'))]
+    head, body, at = struct.pack('<HHH', 0, 1, len(pngs)), b'', 6 + 16 * len(pngs)
+    for n, png in pngs:
+        head += struct.pack('<BBBBHHII', n % 256, n % 256, 0, 0, 1, 32, len(png), at + len(body)); body += png
+    open(out, 'wb').write(head + body)
+
 if __name__ == '__main__':
     import json, sys
     if len(sys.argv) > 2 and sys.argv[1] == '--icon': icon(sys.argv[2]); sys.exit()
+    if len(sys.argv) > 3 and sys.argv[1] == '--ico': icon(sys.argv[2]); ico(sys.argv[2], sys.argv[3]); sys.exit()   # a folder for the PNGs, then scripts/LittleCompanion.ico
     os.makedirs(DOCS, exist_ok=True)
     sheets = {n: load(RES + n + '.png') for n in ('ollie', 'biscuit', 'mochi', 'bean', 'pepper')}
     objs = load(RES + 'objects.png'); atlas = json.load(open(RES + 'objects.json'))
