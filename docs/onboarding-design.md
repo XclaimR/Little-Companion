@@ -18,9 +18,9 @@ Agreed with Nishanth on 28 December 2026. Planned for **v0.5.0**, Mac and Window
 - **Five pets come in, one of each species.** "Show me others" swaps each for a different one of its species, so five looks show all 22. No species is ever missing.
 - Pets are the same size as on the desktop: what you see is what you get, and the way out is seamless.
 - **Pointing at a pet makes it happy.** No name or breed is shown. Each in its own way: a dog wags and faces you, a cat puts its tail up and blinks slowly, a bird raises its crest and hops, an owl tilts its head, a lizard looks up and flicks its tongue.
-- **While they wait, they're busy with their own things** (asked for by Nishanth on 28 December 2026): the dog noses the ball, sniffs, scratches or glances back; the cat strolls along the fence, washes, swishes its tail or loafs; the bird sidles, preens, stretches or looks behind it; the owl looks right round, fluffs up or stretches; the lizard wanders over its rock, does push-ups or basks. All of them blink. It is by chance, never the same thing twice running, with no more than two busy at once (blinking, loafing and basking don't count).
+- **While they wait, they're busy with their own things** (asked for by Nishanth on 28 December 2026): the dog noses the ball, sniffs, scratches or glances back; the cat strolls along the fence, washes, swishes its tail or loafs; the bird sidles, preens, stretches or looks behind it; the owl looks right round, fluffs up or stretches; the lizard wanders over its rock, does push-ups or basks. All but the lizard blink (it has no eyes-shut frame, and most geckos have no eyelids). It is by chance, never the same thing twice running, with no more than two busy at once (blinking, loafing and basking don't count).
 - None of it looks like the happy reaction, so pointing stays special. The place you can click moves with the pet; pointing at one in the middle of something makes it happy where it stands, and it goes back to its spot afterwards.
-- Reduce Motion: they stay on their spots and only blink.
+- Reduce Motion: they stay on their spots and only blink; the lizard keeps still.
 - Clicking one brings it to the front. The others wander off, unhurried and not sad.
 
 Words: "Who's coming home with you?" · **Show me others** · **Skip**
