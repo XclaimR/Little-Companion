@@ -88,7 +88,7 @@ def over(c, top, dx=0, dy=0):
         for x, k in enumerate(row):
             if k != '.' and 0 <= y + dy < c.h and 0 <= x + dx < c.w: c.g[y + dy][x + dx] = k
 
-def scenery(dusk, dog=170, ball=True):
+def scenery(dusk, dog=166, ball=True):
     """Sky, hills, fence, tree and grass, in material letters."""
     c = Canvas(W, H)
     bands = ((0, 'a'), (24, 'b'), (50, 'e'), (72, 'c'), (94, 'd')) if dusk else ((0, 'a'), (52, 'c'), (92, 'd'))
@@ -117,7 +117,7 @@ def scenery(dusk, dog=170, ball=True):
     c.ell(46, 158, 39, 2.4, 'z')                                                                    # the rock's shadow
     if dog: c.ell(dog, 158, 21, 2.2, 'z')                                                           # the dog's, wherever it sits
     if ball: c.ell(208, 160, 6, 1.4, 'z')
-    for x, y in ((94, 158), (214, 142), (296, 156), (228, 156), (20, 170), (180, 134), (44, 186), (306, 142), (152, 136)):
+    for x, y in ((94, 158), (214, 142), (296, 156), (228, 156), (20, 170), (192, 136), (44, 186), (306, 142)):
         for dx, h in ((0, 3), (2, 5), (4, 3)): c.rect(x + dx, y - h, x + dx, y, 's' if dx else 'G')  # tufts
     for x, y, a, b in ((92, 150, 'f', 'F'), (54, 168, 'R', 'r'), (290, 150, 'f', 'F'), (304, 160, 'R', 'r'), (232, 146, 'R', 'r'), (8, 174, 'f', 'F'), (32, 182, 'R', 'r')):
         for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)): c.put(x + dx, y + dy, a)
@@ -170,7 +170,7 @@ def firefly(n):
             [[None, None, None], [None, '#9DB032', None], [None, None, None]]][n]
 FIREFLIES = [(82, 116, 0), (190, 112, 0), (238, 134, 1), (122, 148, 0), (276, 142, 0), (62, 86, 1), (210, 70, 2), (174, 100, 1), (306, 126, 0), (24, 108, 2)]
 
-def garden(dusk=False, dog=170, ball=True):
+def garden(dusk=False, dog=166, ball=True):
     """The empty scene, with its rock, ball and lantern."""
     c = scenery(dusk, dog, ball); pal = DUSK if dusk else DAY
     img = [[pal[k] for k in row] for row in c.g]

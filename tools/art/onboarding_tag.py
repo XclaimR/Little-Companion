@@ -19,7 +19,7 @@ MARKS = {
              '..####.####..', '...###.###...', '....##.##....', '......#......', '......#......'],
 }
 TINY = {'paw': ['..##.##..', '..##.##..', '##.....##', '##.###.##', '..#####..', '.#######.', '.###.###.', '.........'],
-        'feather': ['.......##', '.....####', '....##.#.', '..#.#.##.', '..##.##..', '..#.#....', '.#.......', '#........'],
+        'feather': ['.......##', '.....####', '....####.', '..#.####.', '..#####..', '..###....', '.#.......', '#........'],
         'leaf': ['....#....', '...###...', '..##.##..', '.###.###.', '.###.###.', '..##.##..', '...#.#...', '....#....']}
 MARK_OF = {'dog': 'paw', 'cat': 'paw', 'bird': 'feather', 'owl': 'feather', 'lizard': 'leaf'}
 
@@ -62,7 +62,7 @@ def large(species, name='', caret=False):
     for y in range(TOP + 13):                                               # the ring through it: in front on the left, behind the plate on the right
         for x in range(cx - 8, cx + 9):
             d = math.hypot(x - cx, y - 11)
-            if 6.4 < d <= 9.4 and y <= TOP + 8 and not (x > cx and y >= TOP): g[y][x] = 'o' if d > 8.5 or d < 7.2 else 'L' if x < cx else 's'
+            if 6.4 < d <= 9.4 and y <= TOP + 8 and not (x > cx and g[y][x]): g[y][x] = 'o' if d > 8.5 or d < 7.2 else 'L' if x < cx else 's'
     img = [[k and BRASS[k] for k in r] for r in g]
     m = MARKS[MARK_OF[species]]
     stamp(img, [(cx - 8 + x, TOP + 28 + y) for y, r in enumerate(m) for x, k in enumerate(r) if k == '#'])
