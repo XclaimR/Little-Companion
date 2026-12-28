@@ -58,7 +58,7 @@ def garden_step(dusk, names, happy):
     return img
 def day():
     img = garden_step(False, ('ollie', 'miso', 'mango', 'moth', 'zest'), {'ollie': get('ollie', 60)})
-    cursor(img, 180, 146); return on_desk(window(img), 346, 235, 12, 12)
+    cursor(img, 154, 146); return on_desk(window(img), 346, 235, 12, 12)
 def dusk():
     img = garden_step(True, ('biscuit', 'clover', 'kiwi', 'bramble', 'rumble'), {'clover': get('clover', 'tailUpShut')})
     cursor(img, 112, 86); return on_desk(window(img, True), 346, 235, 12, 12)
@@ -75,10 +75,10 @@ def leaving():
     img = garden(dog=None)
     title(img, ['They do their', 'own thing.', 'Just let them', 'settle in.'])
     d = desktop(DW, DH, FLOOR); paste(d, window(img), WX, WY)
-    k = home('dog'); paste(d, k, 362, FLOOR - len(k))
-    for x, y in ((150, 186), (161, 186), (172, 186), (183, 186), (194, 186), (206, 182), (217, 176), (228, 171), (240, 168), (252, 168), (264, 171), (318, 230), (324, 241), (328, 252), (331, 263), (332, 274)):
+    k = thing('kennelBack'); paste(k, thing('kennelFront'), 0, 0); paste(d, k, 362, FLOOR - len(k))   # its tag goes up once the window has closed
+    for x, y in ((150, 186), (161, 186), (172, 186), (183, 186), (194, 186), (206, 184), (217, 180), (228, 178), (240, 178), (252, 181), (264, 187), (322, 240), (327, 250), (330, 260), (331, 270)):
         paste(d, [['#F4ECDD', '#F4ECDD'], ['#A8875A', '#A8875A']], x, y)               # the way it goes: for this picture only
-    paste(d, get('ollie', 73), 268, 188)
+    paste(d, get('ollie', 73), 268, 200)
     return d
 def paw_note():
     w, h, floor = 300, 200, 184

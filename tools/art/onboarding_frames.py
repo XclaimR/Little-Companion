@@ -11,7 +11,7 @@ from onboarding_garden import SPECIES, SIZE, pet, flip, paste, thing, text
 # ---------------------------------------------------------------- cats
 def tall_tail(eyes):                    # the greeting stance, tail straight up, with sleepy eyes: the slow blink
     return lambda r: C._stand_base(r, C.QUIVER[0], eyes=eyes)
-HEAD = (37, 25)                         # the look-down's head, pitched nose-down
+HEAD = (38, 28)                         # the look-down's head, pitched nose-down
 def look_down(tail):                    # at an edge just past its front paws: rump up, chest low, head hung over it, nose pointing down
     def f(r):
         r.leg([(13, 23), (12, C.FLOOR)], 1.4, 'far')
@@ -75,17 +75,17 @@ def bird(name, pose):
 # ---------------------------------------------------------------- lizards
 def look_up(name, tongue):
     """Head and shoulders lifted, looking up; the tongue flicks out along the way it's looking."""
-    r = L.side(name, 'bob_up'); r.T = lambda x, y: (x, y)
+    r = L.side(name, 'look_up'); r.T = lambda x, y: (x, y)
     rows = [list(s) for s in L.paint(r, name)]
-    tx, ty = int(round(r.tip[0])), int(round(r.tip[1])); big = min(tx + 1, 47 - 5)
+    tx, ty = int(round(r.tip[0])), int(round(r.tip[1])); 
     reach = {0: [], 1: [(1, 0), (2, 0)], 2: [(1, 0), (2, 0), (3, -1), (4, -1), (5, -2), (5, 0)]}[tongue]   # a forked tip at full stretch
     for dx, dy in reach:
-        if tx + dx < 47: rows[ty + dy][tx + dx] = 't'
+        if tx + dx < 47: rows[ty + dy][tx + dx] = 'T'
     return rows
 def over_edge(name, stage):
     """Going over an edge, seen from above, head up like the other wall frames (the app turns it head-down for the window's
     bottom edge). What has crossed lies flat at full length; what hasn't is still on the far side, foreshortened behind the edge row."""
-    edge = {1: 14, 2: 24, 3: 34}[stage]                                    # the art row of the rig that sits on the edge
+    edge = {1: 14, 2: 24, 3: 34, 4: 41}[stage]                                    # the art row of the rig that sits on the edge
     r = L.top(name, 'back', walk=stage % 4, pose='walk')
     full = L.paint(r, name)
     keep = [full[y] for y in range(edge)]
@@ -96,9 +96,9 @@ def over_edge(name, stage):
     rows = rows[:body[-1] + 1] + ['.' * L.W] * (L.H - body[-1] - 1)
     return [list(s) for s in rows]
 LIZARD = {'lookUp': lambda n: look_up(n, 0), 'lookUpTongue1': lambda n: look_up(n, 1), 'lookUpTongue2': lambda n: look_up(n, 2),
-          'over1': lambda n: over_edge(n, 1), 'over2': lambda n: over_edge(n, 2), 'over3': lambda n: over_edge(n, 3)}
+          'over1': lambda n: over_edge(n, 1), 'over2': lambda n: over_edge(n, 2), 'over3': lambda n: over_edge(n, 3), 'over4': lambda n: over_edge(n, 4)}
 def lizard(name, pose):
-    pal = {**L.SHARED, **L.LIZARDS[name]['pal']}
+    pal = {**L.SHARED, 'T': '#D9576A', **L.LIZARDS[name]['pal']}
     return [[None if k == '.' else pal[k] for k in row] for row in LIZARD[pose](name)]
 
 DRAW = {'cat': cat, 'bird': bird, 'lizard': lizard}
@@ -106,8 +106,8 @@ NEW = {'cat': list(CAT), 'bird': list(BIRD), 'lizard': list(LIZARD)}   # dogs an
 
 # ---------------------------------------------------------------- the sequences: a number is a frame already in the app's sheet, a name is a new one
 REACT = {
-    'dog': [11, 59, 60, 59, 60],                        # sitFront, wagFrontA/B: turns to face you, wagging
-    'cat': [38, 39, 'tailUpHalf', 'tailUpShut', 'tailUpHalf', 38],   # greet1/2: tail straight up; the slow blink
+    'dog': [3, 11, 59, 60, 59, 60],                     # sit side-on, then sitFront, wagFrontA/B: turns to face you, wagging
+    'cat': [3, 38, 39, 'tailUpHalf', 'tailUpShut', 'tailUpHalf', 38],   # sit, then greet1/2: gets up, tail straight up; the slow blink
     'bird': [0, 'perkUp', 'perkHopA', 'perkHopB', 'perkUp'],
     'crested': [0, 1, 9, 10, 1],                        # Mango and Pearl: idleCrest, hopA, hopB
     'owl': [1, 5, 1, 6],                                # front, tiltL, tiltR
@@ -119,7 +119,7 @@ WAY_OUT = {
     'cat': [6, 18, 0, 'lookDown1', 'lookDown2', 59, 24, 19],   # crouch, leap, stand; look down; twist, fall, pounce
     'bird': [13, 14, 16, 15, *[f'loop{i}' for i in range(1, 8)], 15, 18, 0],   # takeoff, flaps, the loop, flare, idle
     'owl': [15, 16, 18, 19, 19, 20, 0],                 # takeoff, flapUp, flapDown, glide, flare, idle
-    'lizard': [1, 3, 'over1', 'over2', 'over3', 21, 22, 23, 24],   # walk0/2, over the edge, backWalk0-3 (turned head-down)
+    'lizard': [1, 3, 'over1', 'over2', 'over3', 'over4', 21, 22, 23, 24],   # walk0/2, over the edge, backWalk0-3 (turned head-down)
 }
 def get(name, i): return pet(name, i) if isinstance(i, int) else DRAW[SPECIES[name]](name, i)
 

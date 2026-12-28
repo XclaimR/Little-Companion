@@ -13,14 +13,14 @@ STAMP = ('#5A3420', '#F2DCA0')          # a dark letter with a light edge below 
 MARKS = {
     'paw': ['.....##..##.....', '....####.####...', '....####.####...', '.##..###.###.##.', '####..#...#.####', '####...###..####', '.##..#######.##.',
             '....#########...', '...###########..', '...###########..', '...###########..', '....####.####...'],
-    'feather': ['............###.', '.........######.', '.......#######.#', '.....########.##', '....#######.###.', '...######.#####.', '..#####.#####...',
-                '..###.#######...', '..##.######.....', '..#.####........', '.#..............', '#...............'],
-    'leaf': ['.............##.', '.........######.', '......####.###..', '....#####.####..', '...###.#.#####..', '..####..######..', '..###.##.####...',
-             '..##.#####.##...', '..#.########....', '...#######......', '.##.............', '#...............'],
+    'feather': ['..............##.', '............####.', '..........######.', '.........####.##.', '.......#####.###.', '......#####.###..', '.....##.##.####..',
+                '....####.#.##....', '....###.####.....', '...###.###.......', '...##.##.........', '....#............', '...#.............', '..#..............', '.#...............'],
+    'leaf': ['......#......', '.....###.....', '....#####....', '...###.###...', '..####.####..', '.####...####.', '.#####.#####.', '.###.#.#.###.', '.####...####.',
+             '..####.####..', '...###.###...', '....##.##....', '......#......', '......#......'],
 }
 TINY = {'paw': ['..##.##..', '..##.##..', '##.....##', '##.###.##', '..#####..', '.#######.', '.###.###.', '.........'],
-        'feather': ['......##.', '....#####', '...###.##', '..###.##.', '..##.###.', '..#.###..', '.#.......', '#........'],
-        'leaf': ['....####.', '..#####.#', '.#####.##', '.####.###', '.###.###.', '..#.####.', '.#.###...', '#........']}
+        'feather': ['.......##', '.....####', '....##.#.', '..#.#.##.', '..##.##..', '..#.#....', '.#.......', '#........'],
+        'leaf': ['....#....', '...###...', '..##.##..', '.###.###.', '.###.###.', '..##.##..', '...#.#...', '....#....']}
 MARK_OF = {'dog': 'paw', 'cat': 'paw', 'bird': 'feather', 'owl': 'feather', 'lizard': 'leaf'}
 
 def stamp(img, pts):
@@ -58,18 +58,18 @@ def large(species, name='', caret=False):
     cx = TAG_W // 2
     for y in range(-3, 4):
         for x in range(-3, 4):
-            if x * x + y * y <= 10: g[TOP + 11 + y][cx + x] = 'h' if x * x + y * y <= 5 else 'd'      # the hole
-    for y in range(TOP + 13):                                               # the ring through it
+            if x * x + y * y <= 10: g[TOP + 8 + y][cx + x] = 'h' if x * x + y * y <= 5 else 'd'      # the hole
+    for y in range(TOP + 13):                                               # the ring through it: in front on the left, behind the plate on the right
         for x in range(cx - 8, cx + 9):
             d = math.hypot(x - cx, y - 11)
-            if 6.4 < d <= 9.4 and y <= TOP + 10: g[y][x] = 'o' if d > 8.5 or d < 7.2 else 'L' if x < cx else 's'
+            if 6.4 < d <= 9.4 and y <= TOP + 8 and not (x > cx and y >= TOP): g[y][x] = 'o' if d > 8.5 or d < 7.2 else 'L' if x < cx else 's'
     img = [[k and BRASS[k] for k in r] for r in g]
     m = MARKS[MARK_OF[species]]
     stamp(img, [(cx - 8 + x, TOP + 28 + y) for y, r in enumerate(m) for x, k in enumerate(r) if k == '#'])
     big = 2 if width(name) * 2 <= 76 else 1                                 # a short name is stamped large, a long one small: always one line
     pts, x1 = letters(name, 0, 0); x0, y0 = cx - x1 * big // 2, NAME_Y - 7 * big; x1 = x0 + x1 * big
     stamp(img, [(x0 + x * big + i, y0 + y * big + j) for x, y in pts for i in range(big) for j in range(big)])
-    for x in range(cx - 40, cx + 41): img[NAME_Y + 5][x] = BRASS['s']; img[NAME_Y + 6][x] = BRASS['L']   # the line to type on
+    for x in range(cx - 40, cx + 41): img[NAME_Y + 7][x] = BRASS['s']; img[NAME_Y + 8][x] = BRASS['L']   # the line to type on
     if caret:
         for y in range(y0 - 1, NAME_Y + 2): img[y][min(x1 + 1, cx + 43)] = STAMP[0]
     return img
@@ -85,7 +85,7 @@ def tiny(species):
             if k == '#': img[8 + y][3 + x] = STAMP[0]
     return img
 # where the loop's top goes, in the home's own pixels
-HANG = {'dog': (34, 18), 'cat': (27, 23), 'bird': (42, 54), 'owl': (50, 44), 'lizard': (47, 8)}
+HANG = {'dog': (34, 18), 'cat': (27, 23), 'bird': (42, 54), 'owl': (50, 41), 'lizard': (47, 8)}
 def home(species):
     """A home wearing its tag, as one picture."""
     if species == 'dog': g = thing('kennelBack'); paste(g, thing('kennelFront'), 0, 0)
@@ -117,7 +117,7 @@ def tick_box(on):
 NOTE_LINES = ['Change, hide or', 'say goodbye here.']
 def note(ticked=False, windows=False):
     """A slip of paper with a little pointer to the paw: up to the menu bar on a Mac, down to the taskbar on Windows."""
-    lines = NOTE_LINES + (['No     ? Look under ^.'] if windows else [])
+    lines = NOTE_LINES + (['No    ? Look under ^.'] if windows else [])
     w, body = (136 if windows else 118), 14 + 12 * len(lines) + 19; tip = 6; h = body + tip
     top = 0 if windows else tip; at = w - 20
     g = [[None] * w for _ in range(h)]
@@ -130,7 +130,7 @@ def note(ticked=False, windows=False):
         for x in range(-half, half + 1):
             if 0 <= y < h: g[y][at + x] = INK if abs(x) == half else PAPER
     for i, l in enumerate(lines): text(g, l, 10, top + 9 + 12 * i, INK)
-    if windows: paste(g, paw(INK), 26, top + 32)
+    if windows: paste(g, paw(INK), 25, top + 32)
     y = top + 9 + 12 * len(lines) + 3
     for x in range(10, w - 10): g[y - 3][x] = FOLD
     paste(g, tick_box(ticked), 10, y + 1); text(g, 'Open at login', 26, y + 3, INK)

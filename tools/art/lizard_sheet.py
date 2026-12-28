@@ -77,6 +77,8 @@ def side(name, pose='stand', walk=0, tail='full', eyes='open'):
     if pose == 'land': low, legs = 1.2, 'wide'
     if pose == 'stalk': low, head_dy = 0.8, 1
     if pose == 'bob_up': tilt = 0.22
+    if pose == 'look_up': tilt = 0.3   # onboarding: the snout lifts as well as the head
+    up = 1.6 if pose == 'look_up' else 0
     if pose == 'bob_down': low, head_dy = 1.0, 1.5
     if pose in ('rear_back', 'rear_belly'): tilt = 0.6
     if pose.startswith('tongue'): tongue = int(pose[-1])
@@ -128,7 +130,7 @@ def side(name, pose='stand', walk=0, tail='full', eyes='open'):
     r.ell(28.5, by - .5 + head_dy * .4, 3.2, 3.0 * bs, 'neck', -tilt)
     hx, hy = 33 + (sn - 1) * 1.5, by - 1.5 + head_dy
     r.ell(hx, hy, 4.6 * hs, 3.1 * hs, 'head', -tilt)
-    r.ell(hx + 3.2 * sn, hy + 0.9, 2.8 * sn, 2.0 * hs * (1.15 if name == 'rumble' else 1), 'head', -tilt)   # Rumble's heavy jaw
+    r.ell(hx + 3.2 * sn, hy + 0.9 - up, 2.8 * sn, 2.0 * hs * (1.15 if name == 'rumble' else 1), 'head', -tilt)   # Rumble's heavy jaw
     if name == 'duchess':   # the crested gecko's broad triangular head, widest at the back
         r.ell(hx - 1.5, hy - .3, 3.6, 3.6, 'head', -tilt)
     if fan:   # throat: Disco's pink fan, the others puff the throat / open the mouth to call
@@ -153,8 +155,8 @@ def side(name, pose='stand', walk=0, tail='full', eyes='open'):
             col = [y for y in range(H) if r.g[y][x] in ('body', 'neck')]
             if col and x % 2 == 0 and 23 < x < 31: r.g[col[0] - 1][x] = 'crest'   # neck and shoulders only
     r.eye = (int(round(ex)), int(round(ey)), eyes)
-    r.mouth = [T(hx + 5.5 * sn - i, hy + 1.2 + i * .12) for i in range(int(5 * sn))]
-    r.tip = T(hx + 3.2 * sn + 2.8 * sn, hy + 1.0)
+    r.mouth = [T(hx + 5.5 * sn - i, hy + 1.2 - up + i * (.12 + up * .15)) for i in range(int(5 * sn))]
+    r.tip = T(hx + 3.2 * sn + 2.8 * sn, hy + 1.0 - up)
     r.call = call; r.tongue = tongue; r.lick = lick
     # near legs in front
     r.T = lambda x, y: (x, y)
