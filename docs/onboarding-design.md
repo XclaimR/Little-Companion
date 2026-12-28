@@ -8,8 +8,8 @@ Agreed with Nishanth on 28 December 2026. Planned for **v0.5.0**, Mac and Window
 
 ## Who sees it
 - By itself: only people with no saved pets, once.
-- Anyone, when they ask: **Change pet ▸ Meet someone new…**
-- People who are updating see nothing new unless they look: **Rename…** and **Meet someone new…** in the 🐾 menu.
+- Anyone, when they ask: **Adopt a new pet…** in the 🐾 menu, which takes the place of **Change pet** (Nishanth, 28 December 2026).
+- People who are updating see nothing new unless they look: **Rename…** and **Adopt a new pet…** in the 🐾 menu.
 
 ## 1. The garden
 - A small window on the main display. Taking focus is fine here: you've just opened the app.
@@ -56,7 +56,7 @@ After it lands, a small note beside the real 🐾: "Change, hide or say goodbye 
 
 ## Afterwards
 - The 🐾 menu uses your name for the pet. **Rename…** opens just the tag.
-- Switching to a pet you've never had, from **Change pet**: it gets its entrance and home, but no window and no naming.
+- Every pet you've never had comes through the garden, so it always gets its choosing, naming and way home. Going back to a pet you've had before: suggested, not agreed yet, is a short **Your pets** list in the 🐾 menu, by the names you gave them.
 
 ## Not in it
 - No "play with it" practice: the cursor doesn't control our pets.

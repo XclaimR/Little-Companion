@@ -1,6 +1,6 @@
 # Try the garden for real: a window of its own, at desktop size, that doesn't touch the app or its saves.
 # python3 tools/art/onboarding_try.py          -> builds and opens it (D: day or dusk, Esc or Skip: close)
-# python3 tools/art/onboarding_try.py --demo   -> plays itself once with a cat
+# python3 tools/art/onboarding_try.py --demo moth   -> plays itself once with that pet
 # python3 tools/art/onboarding_try.py --check  -> ten simulated minutes without a window, and pictures in build/try
 # Choose, name and bring home: it leaves the window for the real desktop, settles at its home for 20 seconds, and the garden opens again.
 import json, os, subprocess, sys

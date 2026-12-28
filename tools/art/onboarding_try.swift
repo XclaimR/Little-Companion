@@ -368,7 +368,7 @@ final class View: NSView, NSTextFieldDelegate {
             }
         }
         world.step(1 / 30); needsDisplay = true; desk.show(world, 1 / 30)
-        if world.shut { if window!.isVisible { window!.orderOut(nil) } } else if !window!.isVisible { window!.makeKeyAndOrderFront(nil); follow() }
+        if world.shut { if window!.isVisible { window!.orderOut(nil) } } else if !window!.isVisible { window!.orderFrontRegardless(); follow() }   // back again, without taking the keyboard
     }
     override func draw(_ r: NSRect) {
         let c = NSGraphicsContext.current!.cgContext; c.interpolationQuality = .none
@@ -515,17 +515,20 @@ if CommandLine.arguments.contains("--check") {
 final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func windowWillClose(_ n: Notification) { NSApp.terminate(nil) }
     var window: NSWindow!, view: View!
+    let awake = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "the pet is moving")   // no naps between frames
     func applicationDidFinishLaunching(_ n: Notification) {
         let h = Calendar.current.component(.hour, from: Date()); view = View(World(dusk: h < 7 || h >= 18, still: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion))
         window = NSWindow(contentRect: view.frame, styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
-        window.title = "Garden try-out"; window.delegate = self; window.isReleasedWhenClosed = false; window.contentView = view; window.center(); window.makeKeyAndOrderFront(nil); window.makeFirstResponder(view); NSApp.activate(ignoringOtherApps: true)
+        window.title = "Garden try-out"; window.delegate = self; window.isReleasedWhenClosed = false; window.collectionBehavior = .moveToActiveSpace; window.contentView = view; window.center(); window.makeKeyAndOrderFront(nil); window.makeFirstResponder(view); NSApp.activate(ignoringOtherApps: true)
         RunLoop.main.add(Timer(timeInterval: 1 / 30, repeats: true) { [weak self] _ in self?.view.tick() }, forMode: .common)
         demo()
     }
-    /// --demo: plays itself once with the first pet, to check the real screen without a mouse.
+    /// --demo [name]: plays itself once with that pet (or the first), to check the real screen without a mouse.
     func demo() {
         guard CommandLine.arguments.contains("--demo") else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.view.world.choose(self.view.world.pets[0]); self.view.follow() }
+        var i = 0
+        if let n = CommandLine.arguments.last, let info = data.pets[n] { i = view.world.pets.firstIndex { $0.info.species == info.species }!; let p = Pet(n); p.enter(within: 0); view.world.pets[i] = p }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.view.world.choose(self.view.world.pets[i]); self.view.follow() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 7) { self.view.world.bring(); self.view.follow() }
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { false }   // the garden closes while the pet goes home; windowWillClose quits
