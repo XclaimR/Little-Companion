@@ -27,4 +27,6 @@ Pixel art for Little Companion is composed here and then mirrored into the Pixel
 - `onboarding_mockups.py` — one picture per step in the design's words: `onboarding-1-garden-day.png` … `onboarding-5-note.png`, at Retina size.
 - `pixel_font.py` — the pixel lettering in those pictures (Latin letters only).
 
+In Pixelwright (project "Little Companion"): "Onboarding garden (mock-ups)" (day, dusk, naming with the large tag, leaving), "Homes wearing the name tag", "Onboarding menu note (Mac, Windows)", "Miso onboarding poses", "Kiwi onboarding perk", "Mango onboarding loop", "Zest onboarding poses". The other pets' new frames, and the desktop round the leaving and note pictures, are only here. The birds and owls there use the nearest colours in that palette; the generators have the exact ones.
+
 Reused as they are: the rock, ball, lantern, five homes; for the reactions, dog `sitFront`, `wagFrontA/B`, cat `greet1/2`, Mango and Pearl's `idleCrest`, `hopA/B`, owl `front`, `tiltL/R`; for the ways out, everything for dogs (`runA/B`, `jumpCrouch`, `jumpUp`, `jumpDown`, `shakeA/B`, and `trip`, `tumbleRoll`, `tumbleSprawl` for a clumsy one) and owls (`takeoff`, `flapUp/Down`, `glide`, `flare`), cat `crouch`, `leap`, `stand`, `twist`, `fall`, `pounce`, bird `takeoff`, `flap…`, `flare`, lizard `walk…` and `backWalk0`–`3`.
