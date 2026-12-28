@@ -87,7 +87,7 @@ def over(c, top, dx=0, dy=0):
         for x, k in enumerate(row):
             if k != '.' and 0 <= y + dy < c.h and 0 <= x + dx < c.w: c.g[y + dy][x + dx] = k
 
-def scenery(dusk):
+def scenery(dusk, dog=170, ball=True):
     """Sky, hills, fence, tree and grass, in material letters."""
     c = Canvas(W, H)
     bands = ((0, 'a'), (24, 'b'), (50, 'e'), (72, 'c'), (94, 'd')) if dusk else ((0, 'a'), (52, 'c'), (92, 'd'))
@@ -96,7 +96,7 @@ def scenery(dusk):
         for x in range(W):
             if (x // 22) % 3 == 0: c.put(x, y, a)
             if (x // 17) % 4 == 1: c.put(x, y - 1, b)
-    clouds = [(30, 62, 1), (186, 74, .8)] if not dusk else [(40, 70, .9), (176, 84, .7)]
+    clouds = [(174, 74, .9)]                                                                        # one, clear of the words at the left
     for x, y, s in clouds:
         c.ell(x, y, 15 * s, 4 * s, 'w'); c.ell(x - 4 * s, y - 4 * s, 7 * s, 5 * s, 'w'); c.ell(x + 6 * s, y - 2 * s, 6 * s, 4 * s, 'w')
         c.rect(round(x - 14 * s), round(y + 3 * s), round(x + 14 * s), round(y + 4 * s), 'W')
@@ -115,7 +115,9 @@ def scenery(dusk):
     for x in range(240, 280):
         h = hsh(x // 2, 9) % 4; c.rect(x, 158 - h, x, 162, 'g')
         if h > 1: c.put(x, 158 - h, 'G')
-    c.ell(170, 158, 21, 2.2, 'z'); c.ell(208, 160, 6, 1.4, 'z'); c.ell(46, 158, 39, 2.4, 'z')       # contact shadows: dog, ball, rock
+    c.ell(46, 158, 39, 2.4, 'z')                                                                    # the rock's shadow
+    if dog: c.ell(dog, 158, 21, 2.2, 'z')                                                           # the dog's, wherever it sits
+    if ball: c.ell(208, 160, 6, 1.4, 'z')
     for x, y in ((108, 154), (128, 164), (214, 142), (296, 156), (232, 166), (96, 176), (300, 176), (20, 168), (188, 134), (150, 178), (252, 180), (60, 184)):
         for dx, h in ((0, 3), (2, 5), (4, 3)): c.rect(x + dx, y - h, x + dx, y, 's' if dx else 'G')  # tufts
     for x, y, a, b in ((118, 158, 'f', 'F'), (100, 168, 'R', 'r'), (284, 164, 'f', 'F'), (302, 152, 'R', 'r'), (226, 156, 'f', 'F'), (8, 176, 'f', 'F'), (240, 174, 'R', 'r')):
@@ -169,9 +171,9 @@ def firefly(n):
             [[None, None, None], [None, '#9DB032', None], [None, None, None]]][n]
 FIREFLIES = [(82, 116, 0), (190, 112, 0), (238, 134, 1), (122, 148, 0), (276, 142, 0), (62, 86, 1), (210, 70, 2), (174, 100, 1), (306, 126, 0), (24, 108, 2)]
 
-def garden(dusk=False):
+def garden(dusk=False, dog=170, ball=True):
     """The empty scene, with its rock, ball and lantern."""
-    c = scenery(dusk); pal = DUSK if dusk else DAY
+    c = scenery(dusk, dog, ball); pal = DUSK if dusk else DAY
     img = [[pal[k] for k in row] for row in c.g]
     if dusk:                                                                                        # lantern light: warm rings on the fence and the grass
         for y in range(H):
@@ -182,7 +184,8 @@ def garden(dusk=False):
         for x, y in ((22, 14), (188, 40), (60, 50), (176, 10), (150, 54), (196, 58)): img[y][x] = '#F2EEE6'      # first stars
     tone = dim if dusk else (lambda h: h)
     rock = [[None if k == '.' else tone(LIZ[k]) for k in row] for row in wild_rock(not dusk)]
-    paste(img, rock, *ROCK); paste(img, [[k and tone(k) for k in r] for r in thing('ball')], *BALL)
+    paste(img, rock, *ROCK)
+    if ball: paste(img, [[k and tone(k) for k in r] for r in thing('ball')], *BALL)
     lx, ly = LANTERN
     for x, y in ((lx + 1, ly - 4), (lx + 2, ly - 4), (lx + 3, ly - 4), (lx + 4, ly - 4), (lx + 4, ly - 3), (lx + 4, ly - 2), (lx + 4, ly - 1)): img[y][x] = pal['o']   # its hook
     paste(img, thing('lanternLit' if dusk else 'lantern'), lx, ly)
