@@ -26,15 +26,16 @@ final class Pet {
 
     var idle: String { front && info.species == "dog" ? "11" : data.idle[info.species]! }   // the dog faces you while you name it
     var move: Move { data.move[info.species]! }
-    func come() {   // from wherever it is, to the front of the garden
-        let f = data.front; from = Double(spot[0] - f[0]) + x; fromY = Double(spot[1] - f[1]) + y
-        spot = [f[0], f[1], spot[2]]; front = true; mode = .come; t = 0; x = from; y = fromY
+    func come(_ toFront: Bool) {   // from wherever it is, to the front of the garden or back to its spot
+        let f = toFront ? data.front : data.spots[info.species]!; from = Double(spot[0] - f[0]) + x; fromY = Double(spot[1] - f[1]) + y
+        spot = [f[0], f[1], spot[2]]; front = toFront; mode = .come; t = 0; x = from; y = fromY
     }
     /// Out of the garden, or into it, by its own way: along the fence, over the lawn, off the rock, through the air.
-    func go() { mode = .going; from = x; t = -.random(in: 0...0.5) }
-    func enter(within s: Double) { mode = .coming; x = move.out[0]; y = move.out[1]; t = -.random(in: 0...s) }
-    var gone: Bool { if case .going = mode { x == move.out[0] } else { false } }
-    var passing: Bool { switch mode { case .going, .coming: true; default: false } }
+    func go() { mode = .going; from = x; fromY = y; t = -.random(in: 0...0.5) }
+    func enter(within s: Double) { x = move.out[0]; y = move.out[1]; back(within: s) }
+    func back(within s: Double) { mode = .coming; from = x; fromY = y; t = -.random(in: 0...s) }   // from wherever it had got to
+    var gone: Bool { if case .going = mode { abs(x - move.out[0]) < 0.01 } else { false } }
+    var passing: Bool { switch mode { case .going, .coming, .come: true; default: false } }
     func leave() { mode = .leave; t = 0; left = false }
 
     func step(_ dt: Double, pointed: Bool, room: Bool, still: Bool, ballFree: Bool, nudge: () -> Void) {
@@ -49,9 +50,9 @@ final class Pet {
             x = still ? 999 : move.speed * t; y = turns ? 0 : -min(60, 45 * t); frame = move.frames[Int(t / move.each) % move.frames.count]
             return
         case .going, .coming:
-            guard t > 0 else { if case .coming = mode {} else { frame = idle; left = false }; return }
-            let out = move.out, a = passingOut ? from : 0, k = min(1, move.speed * t / hypot(out[0] - a, out[1])), far = passingOut ? k : 1 - k
-            x = a + (out[0] - a) * far; y = out[1] * far; left = (out[0] < 0) == passingOut
+            guard t > 0 else { if from == 0 { frame = idle; left = false }; return }
+            let to = passingOut ? move.out : [0, 0], dx = to[0] - from, dy = to[1] - fromY, k = min(1, move.speed * t / max(1, hypot(dx, dy)))
+            x = from + dx * k; y = fromY + dy * k; left = dx < 0
             if info.species == "lizard" { y = min(21, max(0, 12 - Double(spot[0]) - x)) }   // down the side of its rock
             frame = !passingOut && k > 0.8 && !turns ? move.land : move.frames[Int(t / move.each) % move.frames.count]
             if k == 1, !passingOut { x = 0; y = 0; rest() }
@@ -127,8 +128,16 @@ final class World {
         }
         return false
     }
-    func choose(_ p: Pet) { next = []; again = false; stage = .naming; waiting = pets; pets = [p]; name = p.name.capitalized; ballAt = nil; p.come() }
-    func chooseAgain() { stage = .garden; pets = waiting.map { Pet($0.name) } }
+    func choose(_ p: Pet) {   // the others wander off while you name it
+        next = []; again = false; stage = .naming; waiting = pets; name = p.name.capitalized; ballAt = nil
+        let rest = still ? [] : pets.filter { $0 !== p }; pets = [p] + rest
+        for q in rest { if case .going = q.mode {} else { q.go() } }
+        p.come(true)
+    }
+    func chooseAgain() {   // it goes back to its spot, and the others come back too
+        let p = pets[0]; stage = .garden; pets = waiting; waiting = []
+        for q in pets { if still { q.x = 0; q.y = 0; q.front = false; q.spot = data.spots[q.info.species]!; q.rest() } else if q === p { q.come(false) } else { q.back(within: 0.4) } }
+    }
     func bring() { guard stage == .naming else { return }; stage = .leaving; left = clock; pets[0].leave() }
     var next: [Pet] = [], again = false   // who's waiting outside; "Show me others" clicked once more meanwhile
     init(dusk: Bool, still: Bool = false) { self.dusk = dusk; self.still = still; arrive() }
@@ -177,12 +186,14 @@ final class World {
         }
         if stage != .garden, let p = pets.first {   // on the lawn, whoever it is
             if case .come = p.mode {} else if p.y == 0 { shadow(p.spot[0] - (p.turns ? 2 : 0) + Int(p.x.rounded()), 158, p.turns ? 18 : 8, 2.2) }
-        } else { for p in pets where p.info.species == "dog" { shadow(p.spot[0] - 4 + Int(p.x.rounded()), 158, 21, 2.2) } }
+        }
+        do { for p in pets where p.info.species == "dog" && !p.front { shadow(p.spot[0] - 4 + Int(p.x.rounded()), 158, 21, 2.2) } }
         if stage != .naming {
         shadow(208 + ballX, 160, 6, 1.4)
         paste(data.images[dusk ? "ball-dusk" : "ball-day"]!, data.ball[0] + ballX, data.ball[1])
         }
         if stage == .naming {
+            for p in pets.dropFirst() { let o = p.origin; paste(p.image, o.0, o.1, flip: p.left) }   // leaving behind the tag
             paste(data.images["tag-" + pets[0].info.species]!, data.tag[0], data.tag[1])
             func dot(_ x: Int, _ y: Int, _ c: [UInt8]) { for i in 0..<3 { px[((data.tag[1] + y) * W + data.tag[0] + x) * 4 + i] = c[i] } }
             let (pts, end) = letters(name)
@@ -190,7 +201,7 @@ final class World {
             for p in pts { dot(p.x, p.y, [0x5A, 0x34, 0x20]) }
             if Int(clock * 2) % 2 == 0 { for y in 61..<78 { dot(min(end + 1, 95), y, [0x5A, 0x34, 0x20]) } }
         }
-        for p in pets { let o = p.origin; paste(p.image, o.0, o.1, flip: p.left) }
+        for p in stage == .naming ? [pets[0]] : pets { let o = p.origin; paste(p.image, o.0, o.1, flip: p.left) }
         if dusk { for (i, f) in data.flies.enumerated() where stage != .naming || f[0] < data.tag[0] { paste(data.images["fly\((f[2] + (still ? 0 : Int(clock * 1.25) + i)) % 3)"]!, f[0] - 1, f[1] - 1) } }
         return CGImage(width: W, height: H, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: W * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: CGDataProvider(data: Data(px) as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
@@ -294,7 +305,15 @@ if CommandLine.arguments.contains("--check") {
         for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] { win.sendEvent(NSEvent.mouseEvent(with: t, location: CGPoint(x: x * 1.5, y: 288 - y * 1.5), modifierFlags: [], timestamp: 0, windowNumber: win.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!) }
     }
     func click(_ r: [Int]) { click(Double(r[0]) + Double(r[2]) / 2, Double(r[1]) + Double(r[3]) / 2) }
-    func run(_ s: Double) { for _ in 0..<Int(s * 30) { v.world.step(1 / 30) } }
+    var at: [String: (Double, Double)] = [:]
+    func watch() {   // nobody jumps, and nobody appears or vanishes in sight
+        let now = Dictionary(uniqueKeysWithValues: v.world.pets.map { ($0.name, (Double($0.spot[0]) + $0.x, Double($0.spot[1]) + $0.y)) })
+        func unseen(_ p: (Double, Double)) -> Bool { p.0 < -20 || p.0 > 340 || p.1 < -20 }
+        for (n, p) in now { if let o = at[n] { precondition(hypot(p.0 - o.0, p.1 - o.1) < 12 || unseen(p) && unseen(o), "\(n) jumped from \(o) to \(p)") } else { precondition(unseen(p), "\(n) appeared at \(p)") } }
+        for (n, o) in at where now[n] == nil { precondition(unseen(o), "\(n) vanished at \(o)") }
+        at = now
+    }
+    func run(_ s: Double) { watch(); for _ in 0..<Int(s * 30) { v.world.step(1 / 30); watch() } }
     var done = Set<String>()
     for look in 0..<5 {
         for i in 0..<5 {
@@ -317,6 +336,18 @@ if CommandLine.arguments.contains("--check") {
     let before = v.world.pets.map(\.name); click(data.others)
     for i in 0..<12 { run(0.4); save(v.world, dir + String(format: "/swap-%02d.png", i)) }
     run(5); precondition(before != v.world.pets.map(\.name), "Show me others did nothing")
+    for wait in [0.1, 0.4, 0.9, 1.6, 6] {   // changing your mind at any moment, even halfway through a swap
+        for p in 0..<5 {
+            run(6); if p == 3 { click(data.others); run(wait) }
+            let q = v.world.pets[p]; guard (10...310).contains(q.hit.midX), (10...160).contains(q.hit.midY) else { continue }
+            v.world.choose(q); v.follow()
+            let film = wait == 6 && p == 0
+            for i in 0..<(film ? 9 : 0) { run(0.25); save(v.world, dir + String(format: "/again-%02d.png", i)) }
+            run(wait); click(data.again); precondition(v.world.stage == .garden)
+            for i in 0..<(film ? 9 : 0) { run(0.25); save(v.world, dir + String(format: "/again-%02d.png", i + 9)) }
+            run(6); precondition(v.world.pets.allSatisfy { !$0.passing && !$0.front && $0.y == 0 }, "someone didn't get back")
+        }
+    }
     precondition(done.count == 22); print("ok: clicked, named and brought home; all \(done.count) can be chosen")
     exit(0)
 }
