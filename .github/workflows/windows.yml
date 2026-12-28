@@ -1,20 +1,21 @@
-# Builds and tests on Windows, and leaves the packaged app as a download on the run's page.
+# Builds and tests on Windows, and leaves the installer and zip as downloads on the run's page. For a release, push its tag and attach those.
 name: Windows
 on:
   push:
     branches: [main, 'feature/**']
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  build:
+  test:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, arch: x64 }
-          - { os: windows-11-arm, arch: arm64 }
+          - { os: windows-latest, arch: x64, swift: amd64 }
+          - { os: windows-11-arm, arch: arm64, swift: arm64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -23,9 +24,26 @@ jobs:
         with:
           swift-version: swift-6.4.4-release
           swift-build: 6.4.4-RELEASE
+          build_arch: ${{ matrix.swift }}
       - run: swift test
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, arch: x64, swift: amd64 }
+          - { os: windows-11-arm, arch: arm64, swift: arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
+        with:
+          swift-version: swift-6.4.4-release
+          swift-build: 6.4.4-RELEASE
+          build_arch: ${{ matrix.swift }}
       - run: choco install innosetup --no-progress -y
-      - run: ./scripts/package.ps1 ci
+      - run: ./scripts/package.ps1 $(if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'ci' })
       - name: It starts and keeps running
         run: |
           $env:LC_DEMO = "1"; $env:LC_TOP = "1"
