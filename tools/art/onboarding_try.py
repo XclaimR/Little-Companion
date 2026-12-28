@@ -1,13 +1,14 @@
 # Try the garden for real: a window of its own, at desktop size, that doesn't touch the app or its saves.
 # python3 tools/art/onboarding_try.py          -> builds and opens it (D: day or dusk, Esc or Skip: close)
+# python3 tools/art/onboarding_try.py --demo   -> plays itself once with a cat
 # python3 tools/art/onboarding_try.py --check  -> ten simulated minutes without a window, and pictures in build/try
-# Choose, name and say goodbye. Here the pet leaves by the window's side; the real way out, onto the desktop, comes with the app.
+# Choose, name and bring home: it leaves the window for the real desktop, settles at its home for 20 seconds, and the garden opens again.
 import json, os, subprocess, sys
 sys.path.insert(0, __file__.rsplit('/', 1)[0] or '.')
-from onboarding_garden import W, SPECIES, SPOTS, FEET, IDLE, FIREFLIES, BALL, DAY, DUSK, LIT, garden, firefly, thing, dim
-from onboarding_frames import get
+from onboarding_garden import W, SPECIES, SPOTS, FEET, IDLE, FIREFLIES, BALL, DAY, DUSK, LIT, garden, firefly, thing, dim, paste
+from onboarding_frames import get, WAY_OUT
 from onboarding_mockups import title, buttons
-from onboarding_tag import button, large, TAG_W
+from onboarding_tag import button, large, home, TAG_W
 from pixel_font import GLYPHS
 from onboarding_waiting import WAIT, QUIET, check
 
@@ -21,7 +22,7 @@ HAPPY = {
     'lizard': ([], [('lookUp', .7), ('lookUpTongue1', .12), ('lookUpTongue2', .2), ('lookUpTongue1', .12), ('lookUp', 1.2)]),
 }
 # How each comes and goes: frames, seconds each, px a second, where it's out of sight (from its spot), the frame it lands in
-MOVE = {'dog': ([6, 7], .1, 107, (176, 0), 0), 'cat': ([20, 21], .1, 107, (-131, 0), 0), 'bird': ([14, 16], .1, 110, (-130, -130), 18), 'owl': ([16, 18], .16, 70, (52, -50), 20), 'lizard': ([1, 2, 3, 4], .06, 50, (-72, 0), 0)}
+MOVE = {'dog': ([6, 7], .123, 87, (176, 0), 0), 'cat': ([20, 21], .123, 87, (-131, 0), 0), 'bird': ([14, 15, 16, 15], .083, 110, (-60, -130), 18), 'owl': ([16, 17, 18, 17], .125, 70, (52, -50), 20), 'lizard': ([1, 2, 3, 4], .067, 50, (-72, 0), 0)}
 FRONT, TAG = (124, 158), (222 - TAG_W // 2, 46)
 blob, index = bytearray(), {}
 def put(name, g):
@@ -39,12 +40,16 @@ if __name__ == '__main__':
         for y in range(38, 48): img[y][221] = '#3B2418'; img[y][222] = '#C9B48E'      # the tag's cord
         put('naming-' + name, img)
         img = garden(dusk, dog=None); title(img, ['They do their', 'own thing.', 'Just let them', 'settle in.'], dusk); put('leaving-' + name, img)
-    for s in SPOTS: put('tag-' + s, large(s))
+    for s in SPOTS:
+        put('tag-' + s, large(s)); put('home-' + s, home(s))
+        bare = thing({'dog': 'kennelBack', 'cat': 'catTree', 'bird': 'tree', 'owl': 'oak', 'lizard': 'lizRockWarm'}[s])
+        if s == 'dog': paste(bare, thing('kennelFront'), 0, 0)
+        put('bare-' + s, bare)
     for i in range(3): put(f'fly{i}', firefly(i))
     pets = {}
     for n, s in SPECIES.items():
         happy = HAPPY['crested' if n in ('mango', 'pearl') else s]
-        for k in {IDLE[s], *(k for a in WAIT[s].values() for fs, *_ in a for k in fs), *(k for part in happy for k, _ in part), *MOVE[s][0], MOVE[s][4], *([83] if s == 'dog' else [])}: put(f'{n}/{k}', get(n, k))
+        for k in {IDLE[s], *(k for a in WAIT[s].values() for fs, *_ in a for k in fs), *(k for part in happy for k, _ in part), *MOVE[s][0], MOVE[s][4], *WAY_OUT[s], *([24] if s == 'cat' else []), *(WAY_OUT['clumsy'] if n == 'mochi' else []), *([83] if s == 'dog' else [])}: put(f'{n}/{k}', get(n, k))
         pets[n] = dict(species=s, intro=[[str(k), t] for k, t in happy[0]], loop=[[str(k), t] for k, t in happy[1]])
     a, b, c, d = button('Show me others'), button('Skip'), button('Choose again'), button('Bring them home', True)
     json.dump(dict(images=index, pets=pets, quiet=QUIET, flies=FIREFLIES, ball=BALL, spots={s: [*SPOTS[s], FEET[s]] for s in SPOTS}, idle={s: str(k) for s, k in IDLE.items()},

@@ -17,7 +17,7 @@ let data = try! JSONDecoder().decode(Garden.self, from: Data(contentsOf: URL(fil
 let blob = [UInt8](try! Data(contentsOf: URL(fileURLWithPath: dir + "/garden.bin")))
 
 final class Pet {
-    enum Mode { case rest, act(String), happy, home, come, leave, going, coming }
+    enum Mode { case rest, act(String), happy, home, come, going, coming }
     let name: String, info: Info; var spot: [Int], front = false, y = 0.0, fromY = 0.0
     var mode = Mode.rest, t = 0.0, x = 0.0, left = false, frame: String, next = Double.random(in: 0.5...5), last = "", from = 0.0
     var busy: Bool { switch mode { case .act(let a): !data.quiet.contains(a); case .home: true; default: false } }
@@ -26,9 +26,17 @@ final class Pet {
 
     var idle: String { front && info.species == "dog" ? "11" : data.idle[info.species]! }   // the dog faces you while you name it
     var move: Move { data.move[info.species]! }
+    var takeoff: String { info.species == "owl" ? "15" : "13" }
     func come(_ toFront: Bool) {   // from wherever it is, to the front of the garden or back to its spot
         let f = toFront ? data.front : data.spots[info.species]!; from = Double(spot[0] - f[0]) + x; fromY = Double(spot[1] - f[1]) + y
-        spot = [f[0], f[1], spot[2]]; front = toFront; mode = .come; t = 0; x = from; y = fromY
+        let inAir = if case .come = mode, info.species == "cat" { y != 0 && t > 0.25 } else { false }
+        spot = [f[0], f[1], spot[2]]; front = toFront; mode = .come; t = inAir ? 0.25 : 0; x = from; y = fromY
+    }
+    /// How far below its spot's height it stands: 0 but for the lizard, which goes down either side of its rock.
+    var side: Double {
+        guard info.species == "lizard" else { return 0 }
+        let at = Double(spot[0]) + x, top = data.spots["lizard"]!
+        return Double(top[1] - spot[1]) + min(Double(data.front[1] - top[1]), max(0, 24 - at, at - 68))
     }
     /// Out of the garden, or into it, by its own way: along the fence, over the lawn, off the rock, through the air.
     func go() { mode = .going; from = x; fromY = y; t = -.random(in: 0...0.5) }
@@ -36,25 +44,34 @@ final class Pet {
     func back(within s: Double) { mode = .coming; from = x; fromY = y; t = -.random(in: 0...s) }   // from wherever it had got to
     var gone: Bool { if case .going = mode { abs(x - move.out[0]) < 0.01 } else { false } }
     var passing: Bool { switch mode { case .going, .coming, .come: true; default: false } }
-    func leave() { mode = .leave; t = 0; left = false }
 
     func step(_ dt: Double, pointed: Bool, room: Bool, still: Bool, ballFree: Bool, nudge: () -> Void) {
         t += dt
         switch mode {
         case .come:
-            let k = still ? 1 : min(1, t / 0.7); x = from * (1 - k); y = fromY * (1 - k) - 14 * sin(.pi * k); left = from > 0
-            frame = move.frames[Int(t / move.each) % move.frames.count]
-            if k == 1 { x = 0; y = 0; rest() }
-            return
-        case .leave:
-            x = still ? 999 : move.speed * t; y = turns ? 0 : -min(60, 45 * t); frame = move.frames[Int(t / move.each) % move.frames.count]
+            left = from > 0
+            func arc(_ k: Double, _ h: Double) { x = from * (1 - k); y = fromY * (1 - k) - 4 * h * k * (1 - k) }
+            var done = still
+            switch info.species {
+            case "cat":   // gathers itself, leaps, lands low
+                arc(min(1, max(0, t - 0.25) / 0.5), 22); done = done || t > (left ? 1.2 : 1)
+                frame = t > 1 ? "0" : t < 0.25 || t > 0.75 ? "6" : t < (fromY < 0 ? 0.42 : 0.62) ? "18" : "19"
+            case "dog", "lizard":   // on foot all the way, the lizard down or up the side of its rock
+                let secs = abs(from) / move.speed, k = min(1, t / max(0.01, secs)); x = from * (1 - k); y = side; done = done || t > secs + (left ? 0.2 : 0)
+                frame = k == 1 ? "0" : move.frames[Int(t / move.each) % move.frames.count]   // stands a moment before it turns round
+            default:
+                let k = min(1, t / max(0.7, hypot(from, fromY) / 110)); arc(k, 10); done = done || k == 1
+                frame = t < 0.15 ? takeoff : k > 0.8 ? move.land : move.frames[Int(t / move.each) % move.frames.count]
+            }
+            if done { x = 0; y = 0; rest() }
             return
         case .going, .coming:
             guard t > 0 else { if from == 0 { frame = idle; left = false }; return }
-            let to = passingOut ? move.out : [0, 0], dx = to[0] - from, dy = to[1] - fromY, k = min(1, move.speed * t / max(1, hypot(dx, dy)))
+            let to = passingOut ? move.out : [0, 0], dx = to[0] - from, dy = to[1] - fromY, secs = hypot(dx, dy) / move.speed, k = min(1, t / max(0.01, secs))
             x = from + dx * k; y = fromY + dy * k; left = dx < 0
-            if info.species == "lizard" { y = min(21, max(0, 12 - Double(spot[0]) - x)) }   // down the side of its rock
-            frame = !passingOut && k > 0.8 && !turns ? move.land : move.frames[Int(t / move.each) % move.frames.count]
+            if info.species == "lizard" { y = side }
+            if turns, left, !passingOut, k == 1, t < secs + 0.2 { frame = "0"; return }   // stands a moment before it turns round
+            frame = !passingOut && k > 0.8 && !turns ? move.land : passingOut && !turns && t < 0.15 ? takeoff : move.frames[Int(t / move.each) % move.frames.count]
             if k == 1, !passingOut { x = 0; y = 0; rest() }
             return
         default: break
@@ -86,7 +103,7 @@ final class Pet {
                 u -= s.length; at = s.to ?? at
             }
             x = 0; rest()
-        case .come, .leave, .going, .coming: break
+        case .come, .going, .coming: break
         case .rest:
             frame = idle; left = false
             guard t > next else { return }
@@ -109,6 +126,85 @@ final class Pet {
         let o = origin; return CGRect(x: o.0 + x0, y: o.1 + y0, width: x1 - x0 + 1, height: y1 - y0 + 1)
     }
     var hit: CGRect { box(image).union(box(data.images[name + "/" + idle]!)).insetBy(dx: -3, dy: -3) }
+}
+
+/// Where things are on the screen, in art pixels from its top left: the garden's corner, its title bar, the floor, the middle of the home.
+struct Place { var x = 330.0, y = 110.0, bar = 19.0, floor = 560.0, home = 720.0 }
+
+/// The way home: out of the window by its own way (docs/onboarding-design.md, step 3), over the desktop, and then it stays there.
+final class Journey {
+    struct Leg { var secs: Double, frames: [String], each = 0.1, to: (Double, Double), left = false, turned = false, up: Double? = nil, loop = false }
+    static let g = 900.0
+    let pet: Pet, start: (Double, Double); var legs: [Leg] = [], t = 0.0, settled = 0.0, at: (Double, Double), turned = false
+    var total: Double { legs.reduce(0) { $0 + $1.secs } }
+
+    init(_ p: Pet, _ s: Place, still: Bool) {
+        pet = p; let dir = s.home > s.x + 160 ? 1.0 : -1.0, left = dir < 0
+        start = (s.x + Double(p.spot[0]) + p.x, s.y + Double(p.spot[1]) + p.y); at = start; var here = start
+        func stay(_ f: [String], _ secs: Double, each: Double = 0.1) { legs.append(Leg(secs: secs, frames: f, each: each, to: here, left: left)) }
+        func go(_ x: Double, _ y: Double, _ f: [String], _ each: Double, _ speed: Double, turned: Bool = false) {
+            legs.append(Leg(secs: max(0.01, hypot(x - here.0, y - here.1) / speed), frames: f, each: each, to: (x, y), left: x == here.0 ? left : x < here.0, turned: turned)); here = (x, y)
+        }
+        func hop(_ x: Double, _ y: Double, _ f: [String], over h: Double) {   // up, down, and reaching for the ground
+            let v = sqrt(2 * Self.g * (here.1 - min(here.1, y) + h)), secs = (v + sqrt(max(0, v * v + 2 * Self.g * (y - here.1)))) / Self.g
+            legs.append(Leg(secs: secs, frames: f, to: (x, y), left: x == here.0 ? left : x < here.0, up: v)); here = (x, y)
+        }
+        let m = p.move, side = s.x + 160 + dir * 160   // the edge of the window nearest home
+        switch p.info.species {
+        case _ where still: here = (s.home, s.floor)
+        case "dog":
+            go(side - dir * 90, here.1, m.frames, m.each, m.speed); stay(["71"], 0.2)
+            hop(side - dir * 10, s.floor, ["72", "73"], over: 14)
+            if p.name == "mochi" { stay(["74"], 0.25); stay(["75"], 0.35); stay(["76"], 0.9) } else { stay(["71"], 0.25) }   // a clumsy one stumbles
+            stay(["0"], 0.2); stay(["13", "14"], 0.8); stay(["0"], 0.3)
+            go(s.home - dir * 56, s.floor, m.frames, m.each, m.speed)
+        case "cat":
+            stay(["6"], 0.3); hop(s.x + 118, s.y + 98, ["18", "19"], over: 10); stay(["6"], 0.3)
+            hop(s.x + 160 + dir * 50, s.y - s.bar, ["18", "19"], over: 10); stay(["6"], 0.2)
+            go(side - dir * 14, here.1, ["53", "54", "55", "56"], 0.08, 38); stay(["lookDown1", "lookDown2"], 1.4, each: 0.35)
+            hop(side + dir * 18, s.floor, ["59", "24", "19"], over: 5); stay(["6"], 0.35)
+            go(s.home - dir * 62, s.floor, m.frames, m.each, m.speed); stay(["6"], 0.25)
+            hop(s.home - 12, s.floor - 41, ["18", "19"], over: 10); stay(["6"], 0.3); hop(s.home + 11, s.floor - 90, ["18", "19"], over: 8); stay(["6"], 0.2)
+        case "bird":
+            stay(["13"], 0.2); go(side + dir * 16, s.y + 70, m.frames, m.each, 120)
+            legs.append(Leg(secs: 0.95, frames: ["15"] + (1...7).map { "loop\($0)" }, to: here, left: left, loop: true))
+            go(s.home - 21 - dir * 12, s.floor - 56, m.frames, m.each, 120); go(s.home - 21, s.floor - 44, ["18"], 0.1, 50)
+        case "owl":
+            stay(["15"], 0.25); go(side, s.y + 50, m.frames, m.each, 100)
+            go(s.home - 23 - dir * 10, s.floor - 70, ["19"], 0.1, 90); go(s.home - 23, s.floor - 60, ["20"], 0.1, 45)
+        default:   // over the window's bottom edge and head first down the wallpaper
+            let edge = s.y + 192; go(here.0 + dir * 32, edge - 1, m.frames, m.each, m.speed)
+            for (i, d) in [14.0, 24, 34, 41].enumerated() { here.1 = edge + d; legs.append(Leg(secs: 0.28, frames: ["over\(i + 1)"], to: here, turned: true)) }
+            if s.floor > here.1 { go(here.0, s.floor, ["21", "22", "23", "24"], 0.1, 60, turned: true) }
+            here.1 = s.floor; go(s.home - dir * 40, s.floor, m.frames, m.each, m.speed)
+            go(s.home - dir * 18, s.floor - 21, m.frames, m.each, m.speed); go(s.home, s.floor - 21, m.frames, m.each, m.speed)
+        }
+        if still { here = p.info.species == "dog" ? (s.home - dir * 56, s.floor) : p.info.species == "cat" ? (s.home + 11, s.floor - 90) : p.info.species == "bird" ? (s.home - 21, s.floor - 44) : p.info.species == "owl" ? (s.home - 23, s.floor - 60) : (s.home, s.floor - 21) }
+        end = here; step(0, still: still)
+    }
+    var end = (0.0, 0.0)
+    var outside: Bool { t > total }
+
+    func step(_ dt: Double, still: Bool) {
+        t += dt; var u = t, from = start
+        for l in legs {
+            if u < l.secs {
+                let k = u / l.secs; turned = l.turned; pet.left = l.left
+                if l.loop {
+                    let a = 2 * .pi * k; at = (from.0 + (l.left ? -26 : 26) * sin(a), from.1 - 26 * (1 - cos(a))); pet.frame = l.frames[Int(k * 8)]
+                } else if let v = l.up {
+                    at = (from.0 + (l.to.0 - from.0) * k, from.1 - v * u + Self.g * u * u / 2)
+                    pet.frame = u < v / Self.g ? l.frames[0] : l.frames.count > 2 && l.secs - u > 0.15 ? l.frames[1] : l.frames.last!
+                } else {
+                    at = l.turned && l.frames.count == 1 ? l.to : (from.0 + (l.to.0 - from.0) * k, from.1 + (l.to.1 - from.1) * k); pet.frame = l.frames[Int(u / l.each) % l.frames.count]
+                }
+                return
+            }
+            u -= l.secs; from = l.to
+        }
+        if settled == 0 { turned = false; at = end; pet.x = 0; pet.y = 0; pet.front = true; pet.rest() }   // home: from here it does its own small things, on the spot
+        settled += max(dt, 0.001); pet.step(dt, pointed: false, room: true, still: still, ballFree: false) {}
+    }
 }
 
 final class World {
@@ -138,7 +234,9 @@ final class World {
         let p = pets[0]; stage = .garden; pets = waiting; waiting = []
         for q in pets { if still { q.x = 0; q.y = 0; q.front = false; q.spot = data.spots[q.info.species]!; q.rest() } else if q === p { q.come(false) } else { q.back(within: 0.4) } }
     }
-    func bring() { guard stage == .naming else { return }; stage = .leaving; left = clock; pets[0].leave() }
+    var place = Place(), journey: Journey?
+    func bring() { guard stage == .naming else { return }; stage = .leaving; left = clock; journey = Journey(pets.removeFirst(), place, still: still) }
+    var shut: Bool { stage == .leaving && clock - left > 6 }   // long enough to read; then the window closes behind it and the tag goes up
     var next: [Pet] = [], again = false   // who's waiting outside; "Show me others" clicked once more meanwhile
     init(dusk: Bool, still: Bool = false) { self.dusk = dusk; self.still = still; arrive() }
     func arrive() { pets = pick(); next = []; if !still { pets.forEach { $0.enter(within: 1) } } }
@@ -163,7 +261,7 @@ final class World {
     }
     func step(_ dt: Double) {
         clock += dt
-        if stage == .leaving, clock - left > 5.5 { stage = .garden; arrive() }   // here it starts again
+        if let j = journey { j.step(dt, still: still); if j.settled > 20, shut { journey = nil; waiting = []; stage = .garden; arrive() } }   // here it starts again
         if let b = ballAt, clock - b > 3.9 { ballAt = nil }
         for (i, n) in next.enumerated() where pets[i].gone { pets[i] = n; n.enter(within: 0.3) }
         if !pets.contains(where: \.passing) { next = []; if again { again = false; others() } }
@@ -184,8 +282,8 @@ final class World {
                 let o = (j * W + i) * 4; if plain.contains(Array(px[o..<o + 3])) { for c in 0..<3 { px[o + c] = z[c] } }
             } }
         }
-        if stage != .garden, let p = pets.first {   // on the lawn, whoever it is
-            if case .come = p.mode {} else if p.y == 0 { shadow(p.spot[0] - (p.turns ? 2 : 0) + Int(p.x.rounded()), 158, p.turns ? 18 : 8, 2.2) }
+        if stage == .naming, let p = pets.first {   // on the lawn, whoever it is
+            if p.y == 0 { shadow(p.spot[0] - (p.turns ? 2 : 0) + Int(p.x.rounded()), 158, p.turns ? 18 : 8, 2.2) }
         }
         do { for p in pets where p.info.species == "dog" && !p.front { shadow(p.spot[0] - 4 + Int(p.x.rounded()), 158, 21, 2.2) } }
         if stage != .naming {
@@ -193,7 +291,7 @@ final class World {
         paste(data.images[dusk ? "ball-dusk" : "ball-day"]!, data.ball[0] + ballX, data.ball[1])
         }
         if stage == .naming {
-            for p in pets.dropFirst() { let o = p.origin; paste(p.image, o.0, o.1, flip: p.left) }   // leaving behind the tag
+            for p in pets.dropFirst() + (pets[0].passing ? [pets[0]] : []) { let o = p.origin; paste(p.image, o.0, o.1, flip: p.left) }   // leaving behind the tag
             paste(data.images["tag-" + pets[0].info.species]!, data.tag[0], data.tag[1])
             func dot(_ x: Int, _ y: Int, _ c: [UInt8]) { for i in 0..<3 { px[((data.tag[1] + y) * W + data.tag[0] + x) * 4 + i] = c[i] } }
             let (pts, end) = letters(name)
@@ -201,7 +299,7 @@ final class World {
             for p in pts { dot(p.x, p.y, [0x5A, 0x34, 0x20]) }
             if Int(clock * 2) % 2 == 0 { for y in 61..<78 { dot(min(end + 1, 95), y, [0x5A, 0x34, 0x20]) } }
         }
-        for p in stage == .naming ? [pets[0]] : pets { let o = p.origin; paste(p.image, o.0, o.1, flip: p.left) }
+        for p in stage == .naming ? pets.prefix(1).filter({ !$0.passing }) : pets { let o = p.origin; paste(p.image, o.0, o.1, flip: p.left) }
         if dusk { for (i, f) in data.flies.enumerated() where stage != .naming || f[0] < data.tag[0] { paste(data.images["fly\((f[2] + (still ? 0 : Int(clock * 1.25) + i)) % 3)"]!, f[0] - 1, f[1] - 1) } }
         return CGImage(width: W, height: H, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: W * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: CGDataProvider(data: Data(px) as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
@@ -235,6 +333,7 @@ func tidy(_ s: String) -> String {
 }
 
 final class View: NSView, NSTextFieldDelegate {
+    let desk = Desk()
     let world: World, field = NSTextField(frame: CGRect(x: 280, y: 160, width: 100, height: 22))   // unseen: it gives the tag proper typing, in any language
     init(_ w: World) { world = w; super.init(frame: CGRect(x: 0, y: 0, width: 480, height: 288)); field.alphaValue = 0; field.delegate = self; addSubview(field) }
     required init?(coder: NSCoder) { fatalError() }
@@ -260,7 +359,16 @@ final class View: NSView, NSTextFieldDelegate {
         world.still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let p = convert(window!.mouseLocationOutsideOfEventStream, from: nil)
         world.pointer = bounds.contains(p) ? CGPoint(x: p.x / 1.5, y: p.y / 1.5) : nil
-        world.step(1 / 30); needsDisplay = true
+        if world.stage != .leaving, let s = window!.screen {   // where the garden is now; its home stays where it first showed
+            let c = window!.convertToScreen(frame), top = s.frame.maxY
+            world.place.x = (c.minX - s.frame.minX) / 1.5; world.place.y = (top - c.maxY) / 1.5; world.place.bar = (window!.frame.height - frame.height) / 1.5
+            if desk.alpha == 0 {
+                desk.panel.setFrame(s.frame, display: false); world.place.floor = (top - s.visibleFrame.minY) / 1.5
+                let r = world.place.x + 400; world.place.home = r + 40 < s.frame.width / 1.5 ? r : max(40, world.place.x - 80)
+            }
+        }
+        world.step(1 / 30); needsDisplay = true; desk.show(world, 1 / 30)
+        if world.shut { if window!.isVisible { window!.orderOut(nil) } } else if !window!.isVisible { window!.makeKeyAndOrderFront(nil); follow() }
     }
     override func draw(_ r: NSRect) {
         let c = NSGraphicsContext.current!.cgContext; c.interpolationQuality = .none
@@ -272,6 +380,38 @@ final class View: NSView, NSTextFieldDelegate {
     }
     override func keyDown(with e: NSEvent) {
         if e.keyCode == 53 { NSApp.terminate(nil) } else if e.charactersIgnoringModifiers?.lowercased() == "d" { world.dusk.toggle() }
+    }
+}
+
+/// A picture of its own, for the desktop.
+func sprite(_ im: [Int], left: Bool = false, turned: Bool = false) -> CGImage {
+    let w = im[1], h = im[2]; var px = [UInt8](repeating: 0, count: w * h * 4)
+    for j in 0..<h { for i in 0..<w { let s = im[0] + ((turned ? h - 1 - j : j) * w + (left != turned ? w - 1 - i : i)) * 4, o = (j * w + i) * 4; for c in 0..<4 { px[o + c] = blob[s + c] } } }
+    return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                   provider: CGDataProvider(data: Data(px) as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
+}
+/// The home and the pet on the way to it, drawn over the real desktop. Clicks go straight through.
+final class Desk {
+    let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false), home = CALayer(), pet = CALayer()
+    var species = "", alpha = 0.0
+    init() {
+        panel.isOpaque = false; panel.backgroundColor = .clear; panel.hasShadow = false; panel.ignoresMouseEvents = true; panel.level = .floating; panel.hidesOnDeactivate = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary]; let v = NSView(); v.wantsLayer = true; panel.contentView = v
+        for l in [home, pet] { l.magnificationFilter = .nearest; l.anchorPoint = .zero; v.layer!.addSublayer(l) }
+    }
+    func show(_ w: World, _ dt: Double) {
+        if w.stage == .naming, let s = w.pets.first?.info.species, s != species { species = s; alpha = 0 }
+        alpha = min(1, max(0, alpha + (w.stage == .garden ? -dt : dt / 2)))
+        guard alpha > 0, !species.isEmpty else { species = ""; panel.orderOut(nil); return }
+        CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
+        func put(_ l: CALayer, _ im: CGImage, _ x: Double, _ top: Double) {
+            l.contents = im; l.frame = CGRect(x: x.rounded() * 1.5, y: panel.frame.height - (top.rounded() + Double(im.height)) * 1.5, width: Double(im.width) * 1.5, height: Double(im.height) * 1.5)
+        }
+        let h = data.images[(w.shut && (w.journey?.outside ?? false) ? "home-" : "bare-") + species]!
+        put(home, sprite(h), w.place.home - Double(h[1]) / 2, w.place.floor - Double(h[2])); home.opacity = Float(alpha)
+        pet.isHidden = w.journey == nil
+        if let j = w.journey { let im = j.pet.image; put(pet, sprite(im, left: j.pet.left, turned: j.turned), j.at.0 - Double(im[1] / 2), j.at.1 - Double(j.turned ? im[2] : j.pet.spot[2])); pet.opacity = w.still ? Float(min(1, j.t)) : 1 }
+        if !panel.isVisible { panel.orderFrontRegardless() }
     }
 }
 
@@ -310,7 +450,7 @@ if CommandLine.arguments.contains("--check") {
         let now = Dictionary(uniqueKeysWithValues: v.world.pets.map { ($0.name, (Double($0.spot[0]) + $0.x, Double($0.spot[1]) + $0.y)) })
         func unseen(_ p: (Double, Double)) -> Bool { p.0 < -20 || p.0 > 340 || p.1 < -20 }
         for (n, p) in now { if let o = at[n] { precondition(hypot(p.0 - o.0, p.1 - o.1) < 12 || unseen(p) && unseen(o), "\(n) jumped from \(o) to \(p)") } else { precondition(unseen(p), "\(n) appeared at \(p)") } }
-        for (n, o) in at where now[n] == nil { precondition(unseen(o), "\(n) vanished at \(o)") }
+        for (n, o) in at where now[n] == nil && n != v.world.journey?.pet.name { precondition(unseen(o), "\(n) vanished at \(o)") }
         at = now
     }
     func run(_ s: Double) { watch(); for _ in 0..<Int(s * 30) { v.world.step(1 / 30); watch() } }
@@ -331,7 +471,7 @@ if CommandLine.arguments.contains("--check") {
             click(data.again); precondition(v.world.stage == .garden && v.world.pets.map(\.name).contains(n) && v.world.pets.count == 5)
         }
         run(1); let q = v.world.pets[look]; click(q.hit.midX, q.hit.midY); run(1); click(data.bring); precondition(v.world.stage == .leaving, "Bring them home did nothing")
-        run(0.8); save(v.world, dir + "/leaving-\(look).png"); run(12); precondition(v.world.stage == .garden && v.world.pets.count == 5 && !v.world.pets.contains(where: \.passing))
+        run(0.8); save(v.world, dir + "/leaving-\(look).png"); at = [:]; for _ in 0..<30 * 90 where v.world.stage != .garden { v.world.step(1 / 30) }; at = [:]; run(4); precondition(v.world.stage == .garden && v.world.pets.count == 5 && !v.world.pets.contains(where: \.passing))
     }
     let before = v.world.pets.map(\.name); click(data.others)
     for i in 0..<12 { run(0.4); save(v.world, dir + String(format: "/swap-%02d.png", i)) }
@@ -341,25 +481,53 @@ if CommandLine.arguments.contains("--check") {
             run(6); if p == 3 { click(data.others); run(wait) }
             let q = v.world.pets[p]; guard (10...310).contains(q.hit.midX), (10...160).contains(q.hit.midY) else { continue }
             v.world.choose(q); v.follow()
-            let film = wait == 6 && p == 0
-            for i in 0..<(film ? 9 : 0) { run(0.25); save(v.world, dir + String(format: "/again-%02d.png", i)) }
+            func film(_ a: String) { if wait == 6 { for i in 0..<10 { run(0.15); save(v.world, dir + "/\(a)-\(q.info.species)-\(i).png") } } }
+            film("front")
             run(wait); click(data.again); precondition(v.world.stage == .garden)
-            for i in 0..<(film ? 9 : 0) { run(0.25); save(v.world, dir + String(format: "/again-%02d.png", i + 9)) }
+            film("back")
             run(6); precondition(v.world.pets.allSatisfy { !$0.passing && !$0.front && $0.y == 0 }, "someone didn't get back")
         }
     }
+    // Everyone's way home, to either side: no jumps, and it ends at its home. One of each is filmed.
+    var filmed = Set<String>()
+    for n in data.pets.keys.sorted() { for home in [720.0, 250] {
+        let p = Pet(n); p.come(true); for _ in 0..<150 { p.step(1 / 30, pointed: false, room: false, still: true, ballFree: false) {} }
+        let j = Journey(p, Place(home: home), still: false); var was = j.at, turned = false, i = 0
+        let film = home == 720 && filmed.insert(n == "mochi" ? n : p.info.species).inserted
+        while j.settled == 0 {
+            _ = p.image; j.step(1 / 30, still: false); precondition(hypot(j.at.0 - was.0, j.at.1 - was.1) < 34 || turned != j.turned, "\(n) jumped \(was) \(j.at) \(p.frame)"); was = j.at; turned = j.turned
+            if film, i % 6 == 0 { let c = CGContext(data: nil, width: 560, height: 520, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+                func put(_ im: CGImage, _ x: Double, _ y: Double) { c.draw(im, in: CGRect(x: x.rounded() - 260, y: 580 - y.rounded() - Double(im.height), width: Double(im.width), height: Double(im.height))) }
+                c.setFillColor(CGColor(red: 0.85, green: 0.8, blue: 0.74, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 560, height: 520)); c.setFillColor(CGColor(gray: 0.2, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 560, height: 20))
+                c.setFillColor(CGColor(gray: 0.95, alpha: 1)); c.fill(CGRect(x: 70, y: 580 - 110, width: 320, height: 19))
+                v.world.stage = .leaving; v.world.pets = []; put(v.world.draw(), 330, 110); let h = data.images["home-" + p.info.species]!; put(sprite(h), 720 - Double(h[1]) / 2, 560 - Double(h[2]))
+                put(sprite(p.image, left: p.left, turned: j.turned), j.at.0 - Double(p.image[1] / 2), j.at.1 - Double(j.turned ? p.image[2] : p.spot[2]))
+                try! NSBitmapImageRep(cgImage: c.makeImage()!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: dir + "/home-\(n == "mochi" ? n : p.info.species)-\(String(format: "%03d", i / 6)).png")) }
+            i += 1; precondition(i < 30 * 40, "\(n) never got home")
+        }
+        for _ in 0..<300 { j.step(1 / 30, still: false); _ = p.image }
+        precondition(j.at == j.end && j.t > 3)
+    } }
     precondition(done.count == 22); print("ok: clicked, named and brought home; all \(done.count) can be chosen")
     exit(0)
 }
 
-final class App: NSObject, NSApplicationDelegate {
+final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    func windowWillClose(_ n: Notification) { NSApp.terminate(nil) }
     var window: NSWindow!, view: View!
     func applicationDidFinishLaunching(_ n: Notification) {
         let h = Calendar.current.component(.hour, from: Date()); view = View(World(dusk: h < 7 || h >= 18, still: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion))
         window = NSWindow(contentRect: view.frame, styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
-        window.title = "Garden try-out"; window.contentView = view; window.center(); window.makeKeyAndOrderFront(nil); window.makeFirstResponder(view); NSApp.activate(ignoringOtherApps: true)
+        window.title = "Garden try-out"; window.delegate = self; window.isReleasedWhenClosed = false; window.contentView = view; window.center(); window.makeKeyAndOrderFront(nil); window.makeFirstResponder(view); NSApp.activate(ignoringOtherApps: true)
         RunLoop.main.add(Timer(timeInterval: 1 / 30, repeats: true) { [weak self] _ in self?.view.tick() }, forMode: .common)
+        demo()
     }
-    func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
+    /// --demo: plays itself once with the first pet, to check the real screen without a mouse.
+    func demo() {
+        guard CommandLine.arguments.contains("--demo") else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.view.world.choose(self.view.world.pets[0]); self.view.follow() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 7) { self.view.world.bring(); self.view.follow() }
+    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { false }   // the garden closes while the pet goes home; windowWillClose quits
 }
 let app = NSApplication.shared, delegate = App(); app.setActivationPolicy(.regular); app.delegate = delegate; app.run()
