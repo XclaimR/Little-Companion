@@ -67,7 +67,7 @@ After it lands, a small note beside the real 🐾: "Change, hide or say goodbye 
 **The pet's card**, opened from the 🐾 menu: its portrait, its tag and "Together since 28 December". Perhaps, after that, a few moments it adds quietly ("First time on a window"). No stats, no streaks, no personality, no notifications. For this, v0.5.0 only has to save the date you met.
 
 ## Order of work
-1. **Art first**, in Pixelwright: the garden by day and dusk, the tag, the ways out. The art critic reviews it, it's fixed, then Nishanth approves it.
+1. **Art first**, in Pixelwright: the garden by day and dusk, the tag, the ways out. The art critic reviews it, it's fixed, then Nishanth approves it. **Done: approved on 28 December 2026**, stills and waiting loops. What there is and which frames are reused: `tools/art/README.md`, Onboarding.
 2. Mac.
 3. Windows (the window and the name box are built separately there).
 4. Nishanth tries it, then merge and release as v0.5.0.
