@@ -12,11 +12,14 @@ import WinSDK
     private var dc: HDC?, bitmap: HBITMAP?, canvas: Canvas?
     private var frame: CGRect, visible = false, frames: Timer?
     var isVisible: Bool { visible }
-    private let onTop: Bool
+    /// Just above the desktop, in front of every window, or in front of that.
+    enum Depth: Int { case desktop, front, over }
+    var depth: Depth { didSet { if depth != oldValue { settle() } } }
+    private var alpha = 1.0, fading: Timer?
     var contentView: ClickView? { didSet { contentView?.layer?.bounds.size = frame.size } }
 
     init(frame: CGRect, onTop: Bool) {
-        self.frame = frame; self.onTop = onTop
+        self.frame = frame; depth = onTop ? .front : .desktop
         if !Self.registered {
             Self.registered = true
             Self.register("LCPet", { h, message, w, l in
@@ -103,12 +106,39 @@ import WinSDK
         ShowWindow(window, SW_HIDE); ShowWindow(catcher, SW_HIDE)
     }
 
+    /// For good: its windows and its bitmap go.
+    func close() {
+        orderOut(nil)
+        Self.all.removeAll { $0 === self }
+        frames?.invalidate(); frames = nil; fading?.invalidate(); fading = nil
+        DestroyWindow(window); DestroyWindow(catcher); window = nil; catcher = nil
+        if let dc { DeleteDC(dc) }
+        if let bitmap { DeleteObject(bitmap) }
+        canvas = nil; dc = nil; bitmap = nil
+    }
+
+    func fade(to end: Double, _ secs: Double) {
+        fading?.invalidate(); fading = nil
+        let start = alpha, began = CACurrentMediaTime()
+        guard secs > 0, start != end else { alpha = end; repaint(); return }
+        fading = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let k = min(1, (CACurrentMediaTime() - began) / secs)
+                self.alpha = start + (end - start) * k; self.repaint()
+                if k == 1 { self.fading?.invalidate(); self.fading = nil }
+            }
+        }
+    }
+    private func repaint() { if visible, let canvas { push(nil, canvas) } }
+
     /// Below every window but above the desktop, which Win+D and clicks on it can bring in front of us.
     func settle() {
         guard visible, let window, let catcher else { return }
         let flags = UINT(SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER)
-        if onTop { for w in [window, catcher] { SetWindowPos(w, HWND(bitPattern: -1), 0, 0, 0, 0, flags) } }   // HWND_TOPMOST
+        if depth != .desktop { for w in [window, catcher] { SetWindowPos(w, HWND(bitPattern: -1), 0, 0, 0, 0, flags) } }   // HWND_TOPMOST
         else {
+            for w in [window, catcher] where DWORD(truncatingIfNeeded: GetWindowLongPtrW(w, GWL_EXSTYLE)) & DWORD(WS_EX_TOPMOST) != 0 { SetWindowPos(w, HWND(bitPattern: -2), 0, 0, 0, 0, flags) }   // HWND_NOTOPMOST
             // The desktop is one of a few windows: go just above whichever is the highest of them.
             var desktop = GetWindow(window, UINT(GW_HWNDFIRST))
             while let w = desktop {
@@ -123,7 +153,7 @@ import WinSDK
             SetWindowPos(catcher, GetWindow(window, UINT(GW_HWNDPREV)) ?? HWND(bitPattern: 0), 0, 0, 0, 0, flags)
         }
     }
-    static func settleAll() { for p in all { p.settle() } }
+    static func settleAll() { for p in all.sorted(by: { $0.depth.rawValue < $1.depth.rawValue }) { p.settle() } }   // the last one put in front stays in front
     /// Explorer restarted: its new desktop is in front of us, and our windows may have gone.
     static func rebuildAll() { for p in all where p.visible { p.orderFrontRegardless() } }
 
@@ -156,7 +186,7 @@ import WinSDK
 
     private func push(_ part: RECT?, _ canvas: Canvas) {
         var origin = POINT(x: 0, y: 0), size = SIZE(cx: LONG(canvas.width), cy: LONG(canvas.height)), from = POINT(x: 0, y: 0)
-        var blend = BLENDFUNCTION(BlendOp: BYTE(AC_SRC_OVER), BlendFlags: 0, SourceConstantAlpha: 255, AlphaFormat: BYTE(AC_SRC_ALPHA))
+        var blend = BLENDFUNCTION(BlendOp: BYTE(AC_SRC_OVER), BlendFlags: 0, SourceConstantAlpha: BYTE((alpha * 255).rounded()), AlphaFormat: BYTE(AC_SRC_ALPHA))
         var dirty = part ?? RECT(left: 0, top: 0, right: size.cx, bottom: size.cy)
         withUnsafePointer(to: &origin) { origin in withUnsafePointer(to: &size) { size in withUnsafePointer(to: &from) { from in
             withUnsafePointer(to: &blend) { blend in withUnsafePointer(to: &dirty) { dirty in

@@ -4,7 +4,12 @@ import AppKit
 /// Full-screen transparent panel that sits just above the desktop icons and below every normal window.
 /// Non-activating, so clicking the dog never takes focus from the app you're working in.
 final class DesktopPanel: NSPanel {
+    /// Just above the desktop icons, in front of every window, or in front of that.
+    enum Depth { case desktop, front, over }
+    var depth: Depth { didSet { level = depth.level } }
+    func fade(to alpha: CGFloat, _ secs: Double) { NSAnimationContext.runAnimationGroup { $0.duration = secs; animator().alphaValue = alpha } }
     init(frame: NSRect, onTop: Bool) {
+        depth = onTop ? .front : .desktop
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isOpaque = false
         backgroundColor = .clear
@@ -13,13 +18,24 @@ final class DesktopPanel: NSPanel {
         isReleasedWhenClosed = false
         becomesKeyOnlyIfNeeded = true
         ignoresMouseEvents = true
-        level = onTop ? .floating : NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+        level = depth.level
+        animationBehavior = .none   // its home fades in, it doesn't zoom in like a window
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         if onTop { collectionBehavior.insert(.fullScreenAuxiliary) }   // LC_TOP (testing, recordings): visible over full-screen apps too
     }
 
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+}
+
+extension DesktopPanel.Depth {
+    var level: NSWindow.Level {
+        switch self {
+        case .desktop: NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+        case .front: .floating
+        case .over: NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
+        }
+    }
 }
 
 /// Content view that forwards clicks; only receives them while the cursor is over a hit rect.

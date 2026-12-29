@@ -13,7 +13,11 @@ app.run()
     var world: World?
     var statusItem: NSStatusItem?
     let header = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-    var petItems: [NSMenuItem] = []
+    var garden: Garden?, renaming: RenameWindow?, note: PawNote?
+    let adoptItem = NSMenuItem(title: "Adopt a new pet…", action: #selector(adopt), keyEquivalent: "")
+    let renameItem = NSMenuItem(title: "Rename…", action: #selector(rename), keyEquivalent: "")
+    let petsItem = NSMenuItem(title: "Your pets", action: nil, keyEquivalent: "")
+    var loginItem: NSMenuItem?
     let hideItem = NSMenuItem(title: "Hide for an hour", action: #selector(toggleHide), keyEquivalent: "")
     let readOnlyNote = NSMenuItem(title: "Saved by a newer version — not saving", action: nil, keyEquivalent: "")
 
@@ -27,18 +31,10 @@ app.run()
         menu.addItem(header)
         readOnlyNote.isEnabled = false
         menu.addItem(readOnlyNote)
-        let pets = menu.addItem(withTitle: "Change pet", action: nil, keyEquivalent: "")
-        let species = NSMenu()
-        for (title, list) in DogSprite.groups {   // Change pet ▸ Dogs / Birds / Owls / Cats / Lizards ▸ …
-            let group = NSMenu()
-            for (id, name, kind) in list {
-                let item = group.addItem(withTitle: "\(name) — \(kind)", action: #selector(pickDog(_:)), keyEquivalent: "")
-                item.target = self; item.representedObject = id
-                petItems.append(item)
-            }
-            species.setSubmenu(group, for: species.addItem(withTitle: title, action: nil, keyEquivalent: ""))
-        }
-        menu.setSubmenu(species, for: pets)
+        renameItem.target = self; adoptItem.target = self
+        menu.addItem(renameItem)
+        menu.addItem(petsItem)
+        menu.addItem(adoptItem)
         hideItem.target = self
         menu.addItem(hideItem)
         menu.addItem(.separator())
@@ -70,6 +66,7 @@ app.run()
             let login = menu.addItem(withTitle: "Open at login", action: #selector(toggleLogin(_:)), keyEquivalent: "")
             login.target = self
             login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+            loginItem = login
         }
         menu.addItem(withTitle: "Quit Little Companion", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
@@ -82,19 +79,19 @@ app.run()
         startWorld()
     }
 
-    /// The pet lives on the menu-bar screen, where the Dock's floor is.
-    func startWorld() {
-        guard world == nil, let screen = NSScreen.screens.first else { return }
-        world = World(screen: screen)
-        world?.onStateChange = { [weak self] in self?.refreshDogMenu() }
-        refreshDogMenu()
+    @objc func adopt() { openAdopt() }
+    @objc func rename() { openRename() }
+    func showNote() {
+        guard let art = Garden.art, let paw = statusItem?.button?.window?.frame, NSScreen.screens.contains(where: { $0.frame.intersects(paw) }) else { return }
+        note = PawNote(art: art, under: paw, login: { SMAppService.mainApp.status == .enabled }, toggle: { [weak self] in self?.switchLogin() }, closed: { [weak self] in self?.note = nil })
     }
 
-    @objc func toggleLogin(_ sender: NSMenuItem) {
+    @objc func toggleLogin(_ sender: NSMenuItem) { switchLogin() }
+    func switchLogin() {
         do {
             if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() }
         } catch { NSLog("LittleCompanion: open at login failed: \(error)") }
-        sender.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        loginItem?.state = SMAppService.mainApp.status == .enabled ? .on : .off
     }
 
     @objc func pickDog(_ sender: NSMenuItem) {
@@ -112,15 +109,25 @@ app.run()
 
     func refreshDogMenu() {
         let name = DogSprite.name
-        header.title = name
-        for item in petItems { item.state = item.representedObject as? String == DogSprite.dog ? .on : .off }
+        header.title = world == nil || world?.guest == true ? "Little Companion" : name
+        let home = world != nil && garden == nil   // not while someone is still being chosen or on the way
+        let had = yourPets, pets = NSMenu()
+        for (id, title) in had {
+            let item = pets.addItem(withTitle: title, action: #selector(pickDog(_:)), keyEquivalent: "")
+            item.target = self; item.representedObject = id; item.state = id == DogSprite.dog ? .on : .off
+        }
+        petsItem.submenu = pets; petsItem.isHidden = had.count < 2
+        renameItem.isHidden = !home || Garden.art == nil; hideItem.isHidden = !home; adoptItem.isHidden = Garden.art == nil
+        renameItem.title = "Rename \(name)…"
         hideItem.title = world?.isHidden == true ? "Show \(name) now" : "Hide for an hour"
         readOnlyNote.isHidden = !Store.readOnly.contains(DogSprite.dog)
     }
 
     func menuWillOpen(_ menu: NSMenu) { refreshDogMenu() }
 
-    func applicationWillTerminate(_ note: Notification) { world?.save() }
+    func applicationWillTerminate(_ note: Notification) {
+        quitting()
+    }
 
     @objc func testBall() { world?.test(.play, "ball") }
     @objc func testPlush() { world?.test(.play, "plush") }

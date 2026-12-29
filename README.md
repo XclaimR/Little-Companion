@@ -27,7 +27,7 @@ https://github.com/user-attachments/assets/c53f2fed-4161-41c0-81c4-a2c223f9c7ca
 
 ## Meet the dogs
 
-Each dog has its own hidden personality: playful or lazy, affectionate or independent, curious, energetic, a bit clumsy. You find it out by watching. Pick one from the 🐾 menu. You can switch whenever you like, and each pet remembers its own life. One pet lives on your desktop at a time.
+Each dog has its own hidden personality: playful or lazy, affectionate or independent, curious, energetic, a bit clumsy. You find it out by watching. The first time you open the app, a few of them come into a small garden: pick one and name it. You can adopt another from the 🐾 menu whenever you like, and each pet remembers its own life. One pet lives on your desktop at a time.
 
 | <img src="docs/dog-ollie.gif" width="150" alt="Ollie the beagle"> | <img src="docs/dog-biscuit.gif" width="150" alt="Biscuit the shiba"> | <img src="docs/dog-mochi.gif" width="150" alt="Mochi the fluffy white pup"> | <img src="docs/dog-bean.gif" width="150" alt="Bean the dachshund"> | <img src="docs/dog-pepper.gif" width="150" alt="Pepper the border collie"> |
 |:---:|:---:|:---:|:---:|:---:|
@@ -121,7 +121,9 @@ Rather not install it? The [latest release](https://github.com/XclaimR/Little-Co
 
 Your pet appears at the bottom of the screen, just above the Dock or taskbar. Everything else is in the 🐾 menu:
 
-- **Change pet**: Dogs ▸ Ollie, Biscuit, Mochi, Bean, Pepper · Birds ▸ Mango, Pearl, Kiwi, Sunny · Owls ▸ Moth, Pip, Hedwig, Bramble · Cats ▸ Miso, Inky, Clover, Earl · Lizards ▸ Zest, Rumble, Gremlin, Disco, Duchess.
+- **Adopt a new pet…**: opens the garden. Pick one of the 22 pets, give it a name, and it makes its own way home across your desktop.
+- **Your pets**: go back to one you've had before. Each remembers its own life.
+- **Rename…**: change the name on its tag.
 - **Hide for an hour**: out of sight for a screen share or a demo. Your pet keeps living meanwhile.
 - **Open at login**: so your pet is there every morning.
 - **Quit**: your pet's life is saved and picks up where it left off.

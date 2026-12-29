@@ -59,7 +59,7 @@ import PetCore
     var clockHour: Double {
         if let pinnedHour { return pinnedHour }
         let now = Calendar.current.dateComponents([.hour, .minute], from: Date())
-        return Double(now.hour ?? 12) + Double(now.minute ?? 0) / 60
+        return brain.hour(Double(now.hour ?? 12) + Double(now.minute ?? 0) / 60)
     }
     var onStateChange: (() -> Void)?               // lets the menu refresh (hidden / shown)
 
@@ -69,16 +69,31 @@ import PetCore
         return (f, f.height - (v.minY - f.minY), v.minX - f.minX + 40, v.maxX - f.minX - 40)   // a Dock on either side shrinks the range
     }
 
-    init(screen: NSScreen) {
+    /// Its home is shown while you're still choosing its name: nothing is saved until you bring it home.
+    var guest = false
+    /// It's still on its way home from the garden: its home is there, it isn't.
+    var away = false {
+        didSet {   // at once: it swaps with the garden's picture of it
+            CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
+            for l in [dogLayer, emoteLayer, zzzLayer] { l.opacity = away ? 0 : 1 }
+        }
+    }
+    /// The tag goes up on its home once the garden has closed.
+    var tagLater = false
+    var tagLayer: CALayer?, tagSpecies = ""
+
+    /// `guest`: a pet chosen in the garden on the very first launch, not named yet.
+    init(screen: NSScreen, guest: String? = nil) {
         let g = Self.geometry(screen)
         screenFrame = g.frame; floorY = g.floor; minX = g.minX; maxX = g.maxX
 
         // LC_PET=mango picks the pet for this run only (testing); a pet this build doesn't know falls back to Ollie
-        let pet = ProcessInfo.processInfo.environment["LC_PET"] ?? UserDefaults.standard.string(forKey: "dog") ?? "ollie"
+        let pet = guest ?? ProcessInfo.processInfo.environment["LC_PET"] ?? Store.current ?? "ollie"
         DogSprite.dog = DogSprite.groups.flatMap(\.1).contains { $0.0 == pet } ? pet : "ollie"
         brain = Self.loadBrain(DogSprite.dog, home: nil, minX: Double(g.minX), maxX: Double(g.maxX))
 
         panel = DesktopPanel(frame: g.frame, onTop: onTop)
+        self.guest = guest != nil
         let view = ClickView(frame: NSRect(origin: .zero, size: g.frame.size))
         view.wantsLayer = true
         panel.contentView = view
@@ -183,7 +198,7 @@ import PetCore
         }
     }
 
-    func save() { brain.save(DogSprite.dog) }
+    func save() { if !guest { brain.save(DogSprite.dog) } }
 
     /// A dog's saved life, or a newly adopted one (new hidden personality) living in the same home. The home is tidied either way.
     static func loadBrain(_ dog: String, home: [PetObject]?, minX: Double, maxX: Double) -> Pet {
@@ -230,11 +245,14 @@ import PetCore
     func switchDog(to dog: String) {
         guard dog != DogSprite.dog else { return }
         save()
+        Store.current = dog
+        swapIn(dog)
+    }
+
+    func swapIn(_ dog: String) {
         let wasBird = DogSprite.isBird, wasOwl = DogSprite.isOwl, wasCat = DogSprite.isCat, wasLizard = DogSprite.isLizard
         let home = brain.objects
         DogSprite.dog = dog
-        UserDefaults.standard.set(dog, forKey: "dog")
-        UserDefaults.standard.synchronize()   // Windows doesn't write it to disk by itself
         let sameKind = wasBird == DogSprite.isBird && wasOwl == DogSprite.isOwl && wasCat == DogSprite.isCat && wasLizard == DogSprite.isLizard
         brain = Self.loadBrain(dog, home: sameKind ? home : nil, minX: Double(minX), maxX: Double(maxX))   // a new dog moves into the old dog's home
         spriteKey = ""; dogOrigin = CGPoint(x: -1, y: -1); dogTilt = 0
@@ -390,7 +408,7 @@ import PetCore
 
     func tick() {
         tickTimer = nil
-        guard !paused else { return }
+        guard !paused, !away else { return }
         let now = CACurrentMediaTime()
         // macOS delays timers (App Nap, coalescing): catch up on the whole gap so no time is lost.
         let gap = now - last
@@ -499,6 +517,7 @@ import PetCore
     func render() { render(brain.pose) }
 
     func render(_ p: Pose) {
+        renderTag()
         if DogSprite.isBird { renderBird(p); return }
         if DogSprite.isCat { renderCat(p); return }
         if DogSprite.isLizard { renderLizard(p); return }
@@ -700,9 +719,30 @@ import PetCore
         if rim.zPosition != z { rim.zPosition = z }
     }
 
+    /// The brass tag on its home, if it came from the garden or you've renamed it.
+    func renderTag() {
+        guard !tagLater, Store.friends[DogSprite.dog] != nil, let art = Garden.art,
+              let home = brain.objects.first(where: { [.kennel, .tree, .oak, .catTree, .rock].contains($0.kind) }) else {
+            if let l = tagLayer { l.removeFromSuperlayer(); tagLayer = nil; tagSpecies = "" }
+            return
+        }
+        let l = tagLayer ?? { let l = CALayer(); l.anchorPoint = .zero; l.magnificationFilter = .nearest; tagLayer = l; return l }(), species = DogSprite.species
+        let kind = DogSprite.isLizard ? "lizRock" : home.kind.rawValue, size = ObjectSprite.image(id: home.id, kind: kind).1
+        let at = art.data.hang[species]!, high = Double(art.data.images["hang-" + species]![2]) * 1.5, sink = home.kind == .kennel ? DogSprite.footRows * DogSprite.pointsPerPixel : 0
+        let pos = CGPoint(x: (CGFloat(home.x) - size.width / 2).rounded() + CGFloat(at[0]) * 1.5, y: (screenH - floorY - sink).rounded() + size.height - CGFloat(at[1]) * 1.5 - high)
+        let z = (kennelFront?.zPosition ?? 0) + 0.05   // on the kennel's front wall, on the tree, under whoever walks by
+        guard tagSpecies != species || l.position != pos || l.zPosition != z else { return }
+        CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
+        if tagSpecies != species, let p = art.picture("hang-" + species) {
+            tagSpecies = species; l.contents = Garden.image(p); l.bounds = CGRect(x: 0, y: 0, width: Double(p.w) * 1.5, height: high)
+            if l.superlayer == nil { panel.contentView!.layer!.addSublayer(l) }
+        }
+        l.position = pos; l.zPosition = z
+    }
+
     func updateHitTest() {
         let p = lastPose
-        let area = lastRect.insetBy(dx: -4, dy: -12), awake = !isHidden && p.map { !$0.hidden && !$0.inKennel } == true
+        let area = lastRect.insetBy(dx: -4, dy: -12), awake = !isHidden && !away && p.map { !$0.hidden && !$0.inKennel } == true
         let onGlass = p?.glass == true && glassPanel != nil   // on the glass, clicks go to the panel in front of the windows
         #if os(macOS)
         let hit = awake && area.contains(cursor)

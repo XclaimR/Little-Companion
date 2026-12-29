@@ -62,6 +62,7 @@ public final class CGMutablePath {
 public enum CALayerContentsFilter: Sendable { case nearest }
 
 open class CALayer {
+    public var name: String?
     public var contents: Any?   // a CGImage
     public var bounds = CGRect.zero, position = CGPoint.zero, anchorPoint = CGPoint(x: 0.5, y: 0.5)
     public var zPosition: CGFloat = 0, opacity: Float = 1, isHidden = false

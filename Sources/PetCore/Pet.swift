@@ -86,4 +86,31 @@ public struct Pet: Sendable {
     public mutating func withBird(_ f: (inout BirdBrain) -> Void) { if bird != nil { f(&bird!) } }
     public mutating func withCat(_ f: (inout CatBrain) -> Void) { if cat != nil { f(&cat!) } }
     public mutating func withLizard(_ f: (inout LizardBrain) -> Void) { if lizard != nil { f(&lizard!) } }
+
+    // MARK: - Coming home from the garden
+
+    /// A new pet is up for its first five minutes whatever the time, so you see it before it goes to bed: the hour it lives by.
+    public func hour(_ real: Double) -> Double {
+        guard time < Brain.newFor else { return real }
+        if bird?.isOwl == true { return 7.5 }   // dusk to dawn is its day; its evening, with the lantern not yet needed
+        if let l = lizard, !l.day { return 19 }
+        return cat != nil ? 9 : 10
+    }
+
+    /// It has just come home from the garden: on its kennel's doorstep, its tree, its oak or its rock, and stays there a moment.
+    /// `x`: along the floor, in points; `up`: above the floor.
+    public mutating func arrive(x: Double, up: Double, facing: Double, floorY: Double) {
+        func moment(_ time: Double) -> Activity { Activity(act: .idle, target: nil, destX: nil, remaining: 12, started: time) }
+        if dog != nil {
+            dog!.s.x = x; dog!.s.facing = facing; dog!.s.carrying = nil; dog!.s.jumpAt = nil; dog!.s.fallAt = nil; dog!.s.activity = moment(dog!.s.time)
+        } else if bird != nil {
+            bird!.s.x = x; bird!.s.y = floorY - up; bird!.s.facing = facing; bird!.s.carrying = nil; bird!.s.flight = nil; bird!.s.perchDX = nil
+            bird!.s.perch = bird!.isOwl ? "b1" : "b0"; bird!.s.activity = moment(bird!.s.time)
+        } else if cat != nil {
+            cat!.s.x = x; cat!.s.y = floorY - up; cat!.s.facing = facing; cat!.s.flight = nil; cat!.s.route = nil; cat!.s.perch = "top"; cat!.s.perchDX = nil; cat!.s.activity = moment(cat!.s.time)
+        } else {
+            lizard!.s.x = x; lizard!.s.y = floorY - up; lizard!.s.facing = facing; lizard!.s.surface = "rock"; lizard!.s.hide = nil; lizard!.s.heading = nil
+            lizard!.s.route = nil; lizard!.s.turn = nil; lizard!.s.turnAt = nil; lizard!.s.activity = moment(lizard!.s.time)
+        }
+    }
 }

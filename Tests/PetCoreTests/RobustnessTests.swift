@@ -94,40 +94,62 @@ private let env = Environment(minX: 40, maxX: 1360, hour: 11, userIdle: 0, curso
     #expect(objs.allSatisfy { $0.x >= 40 && $0.x <= 1360 })
 }
 
-/// A save this build can't use is never written over: an unreadable one is moved aside, a newer one is left alone.
-@Test func storeNeverOverwritesASaveItCannotRead() throws {
-    let fm = FileManager.default, dir = fm.temporaryDirectory.appendingPathComponent("lc-store-\(UUID())")
-    try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-    let real = Store.dir
-    defer { try? fm.removeItem(at: dir); Store.readOnly = []; Store.dir = real }
-    Store.dir = dir
-    let state = DogBrain(seed: 1).s
+/// One at a time: they both move the saves folder.
+@Suite(.serialized) struct SavesFolder {
+    /// A save this build can't use is never written over: an unreadable one is moved aside, a newer one is left alone.
+    @Test func storeNeverOverwritesASaveItCannotRead() throws {
+        let fm = FileManager.default, dir = fm.temporaryDirectory.appendingPathComponent("lc-store-\(UUID())")
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        let real = Store.dir
+        defer { try? fm.removeItem(at: dir); Store.readOnly = []; Store.dir = real }
+        Store.dir = dir
+        let state = DogBrain(seed: 1).s
 
-    try Data("not json".utf8).write(to: Store.url("bean"))
-    #expect(Store.load("bean") == nil)
-    let aside = try fm.contentsOfDirectory(atPath: dir.path).filter { $0.contains("unreadable") }
-    #expect(aside.count == 1)
-    #expect(try String(contentsOf: dir.appendingPathComponent(aside[0]), encoding: .utf8) == "not json")
+        try Data("not json".utf8).write(to: Store.url("bean"))
+        #expect(Store.load("bean") == nil)
+        let aside = try fm.contentsOfDirectory(atPath: dir.path).filter { $0.contains("unreadable") }
+        #expect(aside.count == 1)
+        #expect(try String(contentsOf: dir.appendingPathComponent(aside[0]), encoding: .utf8) == "not json")
 
-    let newer = Data(#"{"savedAt": 0, "state": {"version": 99}}"#.utf8)
-    try newer.write(to: Store.url("mochi"))
-    #expect(Store.load("mochi") == nil)
-    Store.save(state, dog: "mochi")
-    #expect(try Data(contentsOf: Store.url("mochi")) == newer)
+        let newer = Data(#"{"savedAt": 0, "state": {"version": 99}}"#.utf8)
+        try newer.write(to: Store.url("mochi"))
+        #expect(Store.load("mochi") == nil)
+        Store.save(state, dog: "mochi")
+        #expect(try Data(contentsOf: Store.url("mochi")) == newer)
 
-    Store.save(state, dog: "pip")
-    #expect(Store.load("pip")?.state == state)
+        Store.save(state, dog: "pip")
+        #expect(Store.load("pip")?.state == state)
 
-    // Every species saves and loads through Pet as its own state (a wrong mapping would move a good save aside).
-    var e = Environment(minX: 40, maxX: 1400, hour: 11, userIdle: 0, cursorX: nil)
-    e.floorY = 830; e.topY = 25
-    for (id, species) in [("rex", Species.dog), ("kiwi", .bird), ("pip2", .owl), ("miso", .cat)] {
-        var pet = Pet(seed: 7, species: species)
-        for _ in 0..<50 { pet.update(dt: 0.2, env: e) }
-        pet.save(id)
-        let back = try #require(Pet.load(id, species: species))
-        #expect(back.pet.dog?.s == pet.dog?.s && back.pet.bird?.s == pet.bird?.s && back.pet.cat?.s == pet.cat?.s)
-        #expect((back.pet.dog != nil) == (species == .dog) && (back.pet.bird != nil) == (species == .bird || species == .owl) && (back.pet.cat != nil) == (species == .cat))
+        // Every species saves and loads through Pet as its own state (a wrong mapping would move a good save aside).
+        var e = Environment(minX: 40, maxX: 1400, hour: 11, userIdle: 0, cursorX: nil)
+        e.floorY = 830; e.topY = 25
+        for (id, species) in [("rex", Species.dog), ("kiwi", .bird), ("pip2", .owl), ("miso", .cat)] {
+            var pet = Pet(seed: 7, species: species)
+            for _ in 0..<50 { pet.update(dt: 0.2, env: e) }
+            pet.save(id)
+            let back = try #require(Pet.load(id, species: species))
+            #expect(back.pet.dog?.s == pet.dog?.s && back.pet.bird?.s == pet.bird?.s && back.pet.cat?.s == pet.cat?.s)
+            #expect((back.pet.dog != nil) == (species == .dog) && (back.pet.bird != nil) == (species == .bird || species == .owl) && (back.pet.cat != nil) == (species == .cat))
+        }
+        #expect(try fm.contentsOfDirectory(atPath: dir.path).filter { $0.contains("unreadable") }.count == 1)   // only the broken bean was moved aside
     }
-    #expect(try fm.contentsOfDirectory(atPath: dir.path).filter { $0.contains("unreadable") }.count == 1)   // only the broken bean was moved aside
+
+    /// Names and the pets you've had: saved, kept through a rename, and never lost to a damaged file.
+    @Test func friendsAreKept() throws {
+        let was = Store.dir; defer { Store.dir = was; Store.reloadFriends() }
+        Store.dir = FileManager.default.temporaryDirectory.appendingPathComponent("lc-friends-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: Store.dir) }
+        Store.reloadFriends()
+        #expect(!Store.had("moth"))
+        let met = Date(timeIntervalSince1970: 1_800_000_000)
+        Store.befriend("moth", name: "मोती", met: met)
+        Store.befriend("moth", name: "Luna")
+        Store.befriend("moth", name: "Luna", met: Date())   // meeting again doesn't change the day you met
+        Store.reloadFriends()
+        #expect(Store.friends == ["moth": Store.Friend(name: "Luna", met: met)] && Store.had("moth") && !Store.had("pip"))
+        try Data("{oops".utf8).write(to: Store.friendsURL)
+        Store.reloadFriends()
+        #expect(Store.friends.isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: Store.dir.path).contains { $0.hasPrefix("friends.unreadable") })
+    }
 }

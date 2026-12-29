@@ -22,7 +22,7 @@ A cosy, non-intrusive dog that lives on your desktop. It should feel like living
 ## Windows
 1. **Desktop layer** — transparent full-screen window above desktop icons, below normal windows. Main display only, all Spaces, not over full-screen apps. Windows occlude the dog like icons. Only dog/kennel/toy clicks are caught; everything else passes through.
 2. **House popup** — ~480×320, opens above the kennel on click; closes on Esc / click-outside / kennel click.
-3. **Menu bar icon only**, no Dock icon. As built: the dog's name · Change pet ▸ Dogs ▸ (Ollie, Biscuit, Mochi, Bean, Pepper) / Birds ▸ (Mango, Pearl, Kiwi, Sunny) · Hide for an hour · Open at login (installed app) · Quit. Planned: Open house · Call dog home (a suggestion).
+3. **Menu bar icon only**, no Dock icon. As built: the dog's name · Rename… · Your pets ▸ (the ones you've had) · Adopt a new pet… (the garden, `docs/onboarding-design.md`) · Hide for an hour · Open at login (installed app) · Quit. Planned: Open house · Call dog home (a suggestion).
 
 ## Desktop world
 - Side-on with gravity. Platforms: floor (above Dock), window title-bar tops, desktop icons (via read-only Finder AppleScript, asked once; skipped if denied). Brief screen-edge climbs.
@@ -123,7 +123,7 @@ swift build -c release && .build/release/LittleCompanion   # the app
 swift run -c release simrun 4 24 1                          # 4 dogs × 24 h, seeds 1–4
 swift test                                                  # engine tests
 ```
-Env: `LC_HOUR=23` pin the clock to an hour (night for an owl, the lantern) · `LC_DEBUG=1` debug overlay, ledges and a **Test** section in the 🐾 menu · `LC_TOP=1` draw above all windows · `LC_SPEED=4` run life 4× faster · `LC_BUSY=1` pretend the Mac is busy · `LC_DEMO=1` scripted tour (ball, plush, sit, kennel, zoomies). Delete `state.json` to adopt a new dog.
+Env: `LC_HOUR=23` pin the clock to an hour (night for an owl, the lantern) · `LC_DEBUG=1` debug overlay, ledges and a **Test** section in the 🐾 menu · `LC_TOP=1` draw above all windows · `LC_SPEED=4` run life 4× faster · `LC_BUSY=1` pretend the Mac is busy · `LC_DEMO=1` scripted tour (ball, plush, sit, kennel, zoomies). `LC_SAVES=<folder>` keep the saves, names and chosen pet in that folder instead of your own (an empty one is a first launch) · `LC_GARDEN=moth:Luna` the garden plays itself with that pet and name. Delete `state.json` to adopt a new dog.
 
 ## Roadmap
 1. ~~Spike~~ — done; Swift chosen (see results above).
@@ -148,7 +148,7 @@ Unlock/purchase economy, multi-monitor, sound, dragging the dog, settings beyond
 One code base. `PetCore` and the views (`World`, `BirdView`, `CatView`, `LizardView`, `DogSprite`) are the same files on both systems. Windows adds:
 
 - `Sources/PetCanvas/` — the part of Core Animation the views use (`CALayer`, `CATextLayer`, …, same names), drawn in software. It redraws only what changed. It has no Windows code, so its tests run on a Mac too.
-- `Sources/LittleCompanion/Windows/` — `PetWindow.swift` (the see-through window), `App.swift` (start-up, the message loop, the paw and its menu, open at login) and `System.swift` (Windows' answers to what `World` asks macOS).
+- `Sources/LittleCompanion/Windows/` — `PetWindow.swift` (the see-through window), `App.swift` (start-up, the message loop, the paw and its menu, open at login), `GardenView.swift` (the garden's window, typing and the note over the paw) and `System.swift` (Windows' answers to what `World` asks macOS).
 
 **Adding a species:** write its engine and view as usual and add it to `DogSprite.groups`; both menus follow. If its view needs a bit of Core Animation or AppKit that `PetCanvas` or `System.swift` doesn't have, the Windows build says so: add it there.
 
@@ -169,15 +169,16 @@ One code base. `PetCore` and the views (`World`, `BirdView`, `CatView`, `LizardV
 | `SMAppService` login item | `HKCU\…\CurrentVersion\Run` |
 | `~/Library/Application Support/LittleCompanion` | `%LOCALAPPDATA%\LittleCompanion` |
 
-Not on Windows: the debug **Test** menu and the `LC_DEMO=windows` tour (it opens an AppKit window). `LC_PET`, `LC_DEMO=1`, `LC_TOP`, `LC_HOUR`, `LC_SPEED` and `LC_LOG` work.
+Not on Windows: the debug **Test** menu and the `LC_DEMO=windows` tour (it opens an AppKit window). `LC_PET`, `LC_DEMO=1`, `LC_TOP`, `LC_HOUR`, `LC_SPEED`, `LC_SAVES`, `LC_GARDEN` and `LC_LOG` work.
 
 Swift on Windows differs in a few ways that cost time to find:
 - `Timer(timeInterval:repeats: false)` fires at once: give a fire date (`Timer(fire:…)`).
+- `DispatchQueue.main` isn't served by the message loop: use `later(_:_:)` or a `Timer`.
 - `UserDefaults` isn't written to disk until `synchronize()`.
 - A Win32 function that returns `BOOL` comes back as `Bool`, so a menu's choice must come from `WM_COMMAND`, not `TPM_RETURNCMD`.
 - Swift 6.4.4 crashes optimising `BirdBrain.pose` in release builds, hence its `@_optimize(none)`. Try without it after a Swift update.
 - To build for x64 on an Arm machine use `swift build --arch x86_64`; `--triple` is silently ignored.
 
 Tried by hand on Windows 11 Pro 26H2 (Arm64, in a virtual machine): all five species, the menu, clicks and focus, perching on and riding a window, minimising it, a lizard on the glass, Win+D, an Explorer restart, changing the resolution and scaling (100, 125 and 150 %), a taskbar that hides itself, the display turning off, open at login, saving when Windows shuts down, and the packaged zip with Swift off the PATH. An x64 build also ran there, under emulation. About 0.4 % of one core asleep and 2 % busy, 10 MB of memory.
-GitHub's Windows machine (x64) builds it, runs the tests, starts it for 15 seconds, and installs, updates and uninstalls it with the installer (`scripts/test-installer.ps1`).
+GitHub's Windows machine (x64) builds it, runs the tests, starts it for 15 seconds, adopts a pet on a first launch (`scripts/test-garden.ps1`), and installs, updates and uninstalls it with the installer (`scripts/test-installer.ps1`).
 Not tried by hand: a real PC, an x64 processor, Windows 10, more than one display, scaling above 150 %, a full-screen game, battery saver, a real sleep and wake, touch.

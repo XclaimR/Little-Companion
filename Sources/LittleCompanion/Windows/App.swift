@@ -6,7 +6,7 @@ import WinSDK
 
 /// Runs until you quit from the paw in the notification area.
 @MainActor func runWindowsApp() {
-    CreateMutexW(nil, false, "LittleCompanion".wide)
+    CreateMutexW(nil, false, (ProcessInfo.processInfo.environment["LC_SAVES"] == nil ? "LittleCompanion" : "LittleCompanionTest").wide)   // a test run can live beside your own
     if GetLastError() == DWORD(ERROR_ALREADY_EXISTS) { return }   // one pet at a time, and one writer of its save
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)
     CATextLayer.rasterize = drawText
@@ -33,7 +33,8 @@ import WinSDK
 /// The paw in the notification area and its menu, and the hidden window that hears from Windows.
 @MainActor enum Tray {
     static var window: HWND?
-    static var world: World?
+    static let app = AppDelegate()
+    static var world: World? { app.world }
     static var icon: HICON?
     static let clicked = UINT(WM_APP) + 1
     static let explorerStarted = RegisterWindowMessageW("TaskbarCreated".wide)
@@ -53,10 +54,9 @@ import WinSDK
         // An ordinary window that's never shown: a message-only one wouldn't hear about displays, power or Explorer.
         window = CreateWindowExW(DWORD(WS_EX_TOOLWINDOW), "LCTray".wide, appName.wide, DWORD(bitPattern: Int32(truncatingIfNeeded: WS_POPUP)), 0, 0, 0, 0, nil, nil, GetModuleHandleW(nil), nil)
         icon = pawIcon()
-        guard let screen = NSScreen.screens.first else { return }
-        world = World(screen: screen)
+        guard !NSScreen.screens.isEmpty else { return }
         notify(UINT(NIM_ADD))
-        world?.onStateChange = { notify(UINT(NIM_MODIFY)) }
+        app.startWorld()
 
         var display = GUID(Data1: 0x6fe6_9556, Data2: 0x704a, Data3: 0x47a0, Data4: (0x8f, 0x24, 0xc2, 0x8d, 0x93, 0x6f, 0xda, 0x47))   // GUID_CONSOLE_DISPLAY_STATE
         RegisterPowerSettingNotification(window, &display, DWORD(DEVICE_NOTIFY_WINDOW_HANDLE))
@@ -88,7 +88,7 @@ import WinSDK
             default: break
             }
             return 1
-        case WM_ENDSESSION where w != 0: world?.save()   // signing out or shutting down
+        case WM_ENDSESSION where w != 0: app.quitting()   // signing out or shutting down
         default:
             if message == explorerStarted { notify(UINT(NIM_ADD)); DesktopPanel.rebuildAll() }
         }
@@ -107,22 +107,22 @@ import WinSDK
     }
 
     static func showMenu() {
-        guard let world, let menu = CreatePopupMenu(), let species = CreatePopupMenu() else { return }
+        guard let menu = CreatePopupMenu() else { return }
         defer { DestroyMenu(menu) }   // and its submenus
         func add(_ to: HMENU, _ title: String, _ id: Int, on: Bool = true, tick: Bool = false) {
             AppendMenuW(to, UINT(MF_STRING | (on ? 0 : MF_GRAYED) | (tick ? MF_CHECKED : 0)), UINT_PTR(id), title.wide)
         }
         func submenu(_ to: HMENU, _ title: String, _ m: HMENU) { AppendMenuW(to, UINT(MF_POPUP), UINT_PTR(UInt(bitPattern: m)), title.wide) }
-        add(menu, DogSprite.name, 0, on: false)
+        let pets = app.yourPets, name = DogSprite.name   // nobody yet, while someone is still being chosen or on the way
+        add(menu, world == nil || world?.guest == true ? appName : name, 0, on: false)
         if Store.readOnly.contains(DogSprite.dog) { add(menu, "Saved by a newer version — not saving", 0, on: false) }
-        var id = 100
-        for (title, list) in DogSprite.groups {
-            guard let group = CreatePopupMenu() else { continue }
-            for (pet, name, kind) in list { add(group, "\(name) — \(kind)", id, tick: pet == DogSprite.dog); id += 1 }
-            submenu(species, title, group)
+        if !pets.isEmpty, Garden.art != nil { add(menu, "Rename \(name)…", 5) }
+        if pets.count > 1, let list = CreatePopupMenu() {
+            for (i, pet) in pets.enumerated() { add(list, pet.title, 100 + i, tick: pet.id == DogSprite.dog) }
+            submenu(menu, "Your pets", list)
         }
-        submenu(menu, "Change pet", species)
-        add(menu, world.isHidden ? "Show \(DogSprite.name) now" : "Hide for an hour", 1)
+        if Garden.art != nil { add(menu, "Adopt a new pet…", 4) }
+        if let world, !pets.isEmpty { add(menu, world.isHidden ? "Show \(name) now" : "Hide for an hour", 1) }
         AppendMenuW(menu, UINT(MF_SEPARATOR), 0, nil)
         add(menu, "Open at login", 2, tick: opensAtLogin)
         add(menu, "Quit Little Companion", 3)
@@ -136,16 +136,17 @@ import WinSDK
     }
 
     static func choose(_ id: Int) {
-        guard let world else { return }
-        let pets = DogSprite.groups.flatMap(\.1)
+        let pets = app.yourPets
         switch id {
-        case 1: if world.isHidden { world.showNow() } else { world.hide(for: 3600) }
+        case 1: guard let world else { return }; if world.isHidden { world.showNow() } else { world.hide(for: 3600) }
         case 2: setOpensAtLogin(!opensAtLogin)
         case 3:
-            world.save()
+            app.quitting()
             notify(UINT(NIM_DELETE))
             PostQuitMessage(0)
-        case 100..<(100 + pets.count): world.switchDog(to: pets[id - 100].0)
+        case 4: app.openAdopt()
+        case 5: app.openRename()
+        case 100..<(100 + pets.count): world?.switchDog(to: pets[id - 100].id)
         default: break
         }
     }
@@ -158,6 +159,13 @@ import WinSDK
         guard GetModuleFileNameW(nil, &path, DWORD(path.count)) > 0 else { return }
         let command = "\"\(String(wide: path))\"".wide
         RegSetKeyValueW(HKEY_CURRENT_USER, runKey.wide, appName.wide, DWORD(REG_SZ), command, DWORD(command.count * MemoryLayout<WCHAR>.size))
+    }
+
+    /// The middle of the paw in points from the left; the corner by the clock if Windows won't say.
+    static var pawX: Double {
+        var id = NOTIFYICONIDENTIFIER(), r = RECT()
+        id.cbSize = DWORD(MemoryLayout<NOTIFYICONIDENTIFIER>.size); id.hWnd = window; id.uID = 1
+        return Shell_NotifyIconGetRect(&id, &r) == S_OK && r.right > r.left ? Double(r.left + r.right) / 2 / Display.scale : .greatestFiniteMagnitude
     }
 
     /// 🐾 in white with a dark edge, for light and dark taskbars.
@@ -188,6 +196,16 @@ import WinSDK
         defer { DeleteObject(colour); DeleteObject(mask) }
         var info = ICONINFO(fIcon: true, xHotspot: 0, yHotspot: 0, hbmMask: mask, hbmColor: colour)
         return CreateIconIndirect(&info)
+    }
+}
+
+/// What the garden asks of the app; most of it is shared, in Garden.swift.
+@MainActor final class AppDelegate {
+    var world: World?, garden: Garden?, renaming: RenameWindow?, note: PawNote?
+    func refreshDogMenu() { Tray.notify(UINT(NIM_MODIFY)) }   // the menu is made afresh each time it opens
+    func showNote() {
+        guard let art = Garden.art, let screen = NSScreen.screens.first else { return }
+        note = PawNote(art: art, over: Tray.pawX, screen: screen, login: { Tray.opensAtLogin }, toggle: { Tray.setOpensAtLogin(!Tray.opensAtLogin) }, closed: { [weak self] in self?.note = nil })
     }
 }
 

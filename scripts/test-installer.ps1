@@ -13,6 +13,7 @@ function Setup($options) {
     if ($p.ExitCode -ne 0) { Get-Content dist\setup.log -Tail 40; throw "setup exited with $($p.ExitCode)" }
 }
 
+$env:LC_PET = "ollie"   # straight to a pet: test-garden.ps1 tests the first launch
 Setup
 Check "the app is installed for this user" (Test-Path $exe)
 Check "it's in the Start menu" (Test-Path $link)
