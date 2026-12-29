@@ -60,3 +60,4 @@ Chameleons (with colour change) come later as their own family, like the owls. L
 ## Changes after living with them (2026-12-29)
 - **Lizards never jump.** They climb up and down everything: up the side of the rock instead of popping onto it, down the glass instead of letting go (at a run if you get busy), and up the rock when they come home from the garden. Their toes stay on the grass until they have hold of the wall or the glass.
 - **The ceiling**: a fourth place to be, the top of the desktop (just under the menu bar). It climbs the wallpaper to the top, turns over and walks along upside down, hanging by its toes. It's behind the windows, like the wall, and is only reached by way of the wall. It picks a stretch no window covers, and doesn't go if there is none.
+- **Walking in bursts**: very quick dashes of only a few steps (16–36 points, about half that when it's cold), then a dead stop, mostly short, with a longer look about and a lick of the air now and then.

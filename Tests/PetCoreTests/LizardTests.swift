@@ -255,6 +255,18 @@ private func biggestStep(_ b: inout LizardBrain, _ e: Environment, secs: Double)
         if m != wasMoving { switches += 1 }; wasMoving = m
     }
     #expect(moving > 0 && still > 0 && switches >= 6)   // dash, freeze, dash, freeze…
+    for (cold, longest) in [(0.0, 42.0), (0.9, 21.0)] {   // small bursts: a few steps each, fewer when it's cold
+        var c = lizard("disco")
+        c.debugStart(.wander, target: nil, env: env())
+        c.s.cold = cold; c.s.route = [Leg("grass", 400, 830)]
+        var bursts: [Double] = [], from = c.s.x, at = c.s.x
+        for _ in 0..<1000 {   // 20 s
+            c.update(dt: 0.02, env: env())
+            if c.s.route == nil { break }
+            if c.s.x == at { if from != at { bursts.append(abs(at - from)); from = at } } else { at = c.s.x }
+        }
+        #expect(bursts.count > 12 && bursts.allSatisfy { (5...longest).contains($0) }, "\(cold): \(bursts)")
+    }
     var calm = lizard("disco")
     calm.s.cold = 0
     calm.debugStart(.wander, target: nil, env: env(calm: true))
