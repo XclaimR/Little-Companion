@@ -267,7 +267,7 @@ public final class Journey {
         if !pet.turns {
             leg(here, [pet.takeoff], 0.25); let to = (out, y - 60 - abs(out - x) * 0.25); end = to; leg(to, m.frames, hypot(to.0 - x, to.1 - y) / 130)
         } else {
-            leg(here, ["0"], 0.5)
+            leg(here, ["0"], 0.3)
             if floor - y > 6 {
                 if pet.info.species == "lizard" { leg((x, floor), ["21", "22", "23", "24"], (floor - y) / 70, turned: true) }
                 else { let v = sqrt(2 * Self.g * 6); leg((x + dir * 20, floor), pet.info.species == "cat" ? ["18", "19"] : ["72", "73"], (v + sqrt(v * v + 2 * Self.g * (floor - y))) / Self.g, up: v) }

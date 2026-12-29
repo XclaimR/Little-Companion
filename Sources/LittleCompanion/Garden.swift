@@ -62,6 +62,7 @@ import PetCore
     }
 
     func open() {
+        road.orderFrontRegardless()   // empty until someone sets out: opening it then would show a gap
         window.makeKeyAndOrderFront(nil); window.makeFirstResponder(view); NSApp.activate(ignoringOtherApps: true)
         let t = Timer(timeInterval: 1 / 30, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
         RunLoop.main.add(t, forMode: .common); timer = t
@@ -111,9 +112,9 @@ import PetCore
                 leaving = Journey(leaving: DogSprite.dog, art: art, x: p.x / 1.5, y: (p.y ?? Double(world.floorY)) / 1.5, floor: world.floorY / 1.5, width: world.screenFrame.width / 1.5)
                 draw(leaving!, leaver, world); world.away = true
             }
-            world.fade(to: 0, 0.4)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { world.fade(to: 0, 0.4) }   // once it has jumped off
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + (first ? 0 : 0.45)) { [self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + (first ? 0 : 0.85)) { [self] in
             app.keep(id, name: name)
             world.visit(id, guest: false, from: place())
             world.fade(to: 1, first ? 0.3 : 0.8)
