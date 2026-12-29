@@ -81,6 +81,7 @@ Lizards live around a wild rock under a basking lamp, with a cork tube, a half l
 | **Zest**<br>giant day gecko | **Rumble**<br>tokay gecko | **Gremlin**<br>gargoyle gecko | **Disco**<br>green anole | **Duchess**<br>crested gecko |
 
 - **Three ways to get about:** along the grass, up the wallpaper behind your windows, and now and then across the glass in front of them, belly to you. On the glass it keeps off the window you're using, and it stays away while you're typing or in a full-screen app.
+- **Climbing everywhere:** up the wallpaper, along the branch, across the glass, and upside down along the top of your screen.
 - **Basking and hunting:** they warm up on the rock, then stalk crickets and moths and lick up water droplets.
 - **Taming:** wild at first, a lizard gets used to you over days. Then a click gets a look and a lick, or a flash of Disco's pink throat fan.
 - **Lizard things:** licking an eye, shedding in patches, head bobs, Rumble's silent "to-KAY!", and, after a really big fright, a dropped tail that grows back.

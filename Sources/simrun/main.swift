@@ -78,7 +78,7 @@ for (i, seed) in (firstSeed..<(firstSeed + UInt64(lizards))).enumerated() {
     let clock = Date()
     let r = simulateLizard(seed: seed, name: name, hours: hours, reduceMotion: ProcessInfo.processInfo.environment["LC_CALM"] != nil)
     print(String(format: "=== lizard %@ seed %llu — %.0fh simulated in %.2fs, %d decisions", name, seed, hours, Date().timeIntervalSince(clock), r.decisions))
-    print("up the wall \(r.flights) · onto the glass \(r.windowVisits) · drops \(r.falls)")
+    print("up the wall \(r.flights) · onto the glass \(r.windowVisits) · on the ceiling \(r.rides)")
     for (a, secs) in r.actTime.sorted(by: { $0.value > $1.value }) {
         let pct = secs / (hours * 36)
         print(String(format: "  %-11@ %5.1f%%  %@", a.rawValue, pct, String(repeating: "█", count: Int(pct / 2))))

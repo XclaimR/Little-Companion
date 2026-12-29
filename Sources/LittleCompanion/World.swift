@@ -173,8 +173,8 @@ import PetCore
             for (at, act, target) in [(24.0, Act.swing, nil), (40, .bell, nil), (50, .splash, "birdbath"), (60, .eat, "seeds"), (72, .carry, "rattan"), (100, .sleep, "house")] as [(TimeInterval, Act, String?)] {
                 Timer.scheduledTimer(withTimeInterval: at, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.test(act, target) } }
             }
-        } else if ProcessInfo.processInfo.environment["LC_DEMO"] != nil && DogSprite.isLizard {   // a lizard's tour: its rock, the branch, the wall, the glass, a bug, you
-            for (i, at) in [2, 14, 40, 66, 92, 118, 136, 146, 156, 162, 172, 184].enumerated() {
+        } else if ProcessInfo.processInfo.environment["LC_DEMO"] != nil && DogSprite.isLizard {   // a lizard's tour: its rock, the branch, the top of the screen, the glass, a bug, you
+            for (i, at) in [2, 14, 40, 116, 142, 168, 186, 196, 206, 212, 222, 234].enumerated() {
                 Timer.scheduledTimer(withTimeInterval: TimeInterval(at), repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.lizardTour(i) } }
             }
         } else if ProcessInfo.processInfo.environment["LC_DEMO"] == "windows" && DogSprite.isCat {   // (Mac only) a cat and a window: up, knocking things off, riding, falling
@@ -425,11 +425,12 @@ import PetCore
         if let until = hiddenUntil, Date() >= until { showNow() }
         let p = brain.pose
         let moving = p.anim == .walk || p.anim == .run || p.anim == .zoom
-        if moving, !onTop, now >= occlusionCheckAt {   // under a window nobody can see it: keep living, skip the drawing
+        if moving, !onTop, !p.glass, now >= occlusionCheckAt {   // under a window nobody can see it: keep living, skip the drawing
             occlusionCheckAt = now + 1
-            let r = lastRect.insetBy(dx: 2, dy: 2)
+            // Where it is now, not where it was last drawn: else one that set off behind a window only shows up once it stops.
+            let was = lastPose ?? p, r = lastRect.insetBy(dx: 2, dy: 2).offsetBy(dx: CGFloat(p.x - was.x), dy: CGFloat((p.y ?? 0) - (was.y ?? 0)))
             occluded = otherWindowRects().contains { $0.contains(r) }
-        } else if !moving { occluded = false }
+        } else if !moving || p.glass { occluded = false }
         if now >= nextBlink, !p.wag, p.anim == .stand || p.anim == .sit { blinkUntil = now + 0.13; nextBlink = now + .random(in: 3.5...8) }
         if p.anim == .sleep && !p.hidden { puffZzzIfDue(now: now, env: env) }
         if !isHidden && !occluded { render(p) }

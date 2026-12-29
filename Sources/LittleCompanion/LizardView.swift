@@ -8,7 +8,7 @@ import PetCanvas   // the same layers, drawn in software
 import PetCore
 
 /// A lizard on the desktop: side-on on the grass, its back on the wallpaper (behind the windows), its belly on the glass
-/// (a panel in front of the windows, only while it's there). Its home: the branch from the screen's edge with the basking
+/// (a panel in front of the windows, only while it's there), and upside down along the screen's top. Its home: the branch from the screen's edge with the basking
 /// dome clipped under it, the wild rock below, the cork tube, the bromeliad, the half log and the mealworm dish.
 extension World {
     /// The world for a lizard: a bird's (windows, the whole screen's cursor) plus whether your hands are busy.
@@ -96,12 +96,15 @@ extension World {
         let pp = DogSprite.pointsPerPixel, size = DogSprite.size
         let flat = p.liz.map { $0.view != "side" } ?? false
         let y = CGFloat(p.y ?? Double(floorY))
-        let r = flat ? CGRect(x: CGFloat(p.x) - size.width / 2, y: y - size.height / 2, width: size.width, height: size.height)
-                     : CGRect(x: CGFloat(p.x) - size.width / 2, y: y - size.height + DogSprite.footRows * pp, width: size.width, height: size.height)
+        // On the wall or glass its head points where it crawls, in eighths of a turn; up the rock's side it tips about its toes;
+        // hanging, it's turned right over (and mirrored, so it still faces the way it goes). `tilt`: CA's way, anticlockwise.
+        let tilt = flat ? -CGFloat((p.heading / (.pi / 4)).rounded() * (.pi / 4)) : p.hang ? .pi : -CGFloat(p.slope)
+        let toes = flat ? 0 : size.height / 2 - DogSprite.footRows * pp   // from its middle down to its toes
+        let r = CGRect(x: CGFloat(p.x) - size.width / 2 - toes * sin(tilt), y: y - size.height / 2 - toes * cos(tilt), width: size.width, height: size.height)
         lastPose = p; lastRect = r
         let frame = lizardFrame(p, t)
         frameIndex = frame.rawValue
-        let facing = flat ? 1.0 : p.facing
+        let facing = flat ? 1.0 : p.hang ? -p.facing : p.facing
         let peek = p.liz == .peek && p.hide != nil
         let shown = p.liz != .hidden
 
@@ -115,8 +118,6 @@ extension World {
         if dogLayer.isHidden == shown { dogLayer.isHidden = !shown }
         let origin = CGPoint(x: r.minX.rounded(), y: (screenH - r.maxY).rounded())
         if origin != dogOrigin { dogOrigin = origin; dogLayer.position = origin }
-        // On the wall or glass its head points where it crawls, in eighths of a turn (CA turns anticlockwise).
-        let tilt = flat ? -CGFloat((p.heading / (.pi / 4)).rounded() * (.pi / 4)) : 0
         if tilt != dogTilt {
             dogTilt = tilt
             let c = CGPoint(x: dogLayer.bounds.midX, y: dogLayer.bounds.midY)
@@ -129,10 +130,10 @@ extension World {
         if dogLayer.zPosition != z { dogLayer.zPosition = z }
         let snoozing = p.emote == "z" && shown
         if zzzLayer.isHidden == snoozing { zzzLayer.isHidden = !snoozing }
-        if snoozing { zzzLayer.position = CGPoint(x: r.midX + CGFloat(facing) * 14, y: screenH - (r.minY + 30 * pp)) }
+        if snoozing { zzzLayer.position = CGPoint(x: r.midX + CGFloat(p.facing) * 14, y: screenH - (r.minY + 30 * pp)) }
         let emote = snoozing ? "" : (p.emote ?? "")
         if emote != emoteText { emoteText = emote; emoteLayer.string = emote }
-        if !emote.isEmpty { emoteLayer.position = CGPoint(x: r.midX + CGFloat(facing) * 18, y: screenH - (r.minY + 18 * pp) + 12) }
+        if !emote.isEmpty { emoteLayer.position = CGPoint(x: r.midX + CGFloat(p.facing) * 18, y: screenH - (r.minY + 18 * pp) + 12) }
         renderLizardHome(p, t: t, body: r)
         CATransaction.commit()
         updateHitTest()
@@ -200,7 +201,7 @@ extension World {
             }
         }
         // Rumble's silent "to-KAY!"
-        if p.bubble && p.liz != .hidden { place(lizPiece("bubble", glass: p.glass), art: "lizBubble", bottomCentre: CGPoint(x: body.midX + CGFloat(p.facing) * 30, y: body.minY + 14 * pp), z: 2) }
+        if p.bubble && p.liz != .hidden { place(lizPiece("bubble", glass: p.glass), art: "lizBubble", bottomCentre: CGPoint(x: body.midX + CGFloat(p.facing) * 30, y: body.minY + (p.hang ? 36 : 14) * pp), z: 2) }
         else { hide("bubble") }
         // a water droplet to lick
         if let s, let dx = s.dropX, let dy = s.dropY {
@@ -233,14 +234,14 @@ extension World {
 
     // MARK: - Debug
 
-    /// LC_DEMO: the lizard tour's steps — basking, the branch, up the wall, onto the glass, a hunt, a droplet, a head bob,
+    /// LC_DEMO: the lizard tour's steps — basking, the branch, hanging from the top, onto the glass, a hunt, a droplet, a head bob,
     /// a click, shedding, the tail drop and the regrowing stub.
     func lizardTour(_ step: Int) {
         let e = environment()
         switch step {
         case 0: test(.bask, "rock")
         case 1: test(.climb, "branch")
-        case 2: test(.climb, "wall")
+        case 2: test(.climb, "ceiling")
         case 3: test(.climb, "glass")
         case 4: test(.hunt)
         case 5: test(.drink, "drop")

@@ -234,7 +234,7 @@ public enum LizardLook: String, Sendable {
     case back, backWalk, backTongue, backTurn
     case belly, bellyWalk, bellyTongue, bellySlip, bellyLunge, bellyTurn
     case hidden   // inside a hide
-    public var view: String { switch self { case .back, .backWalk, .backTongue: "back"; case .belly, .bellyWalk, .bellyTongue, .bellySlip, .bellyLunge: "belly"; default: "side" } }
+    public var view: String { switch self { case .back, .backWalk, .backTongue, .backTurn: "back"; case .belly, .bellyWalk, .bellyTongue, .bellySlip, .bellyLunge, .bellyTurn: "belly"; default: "side" } }
 }
 
 
@@ -285,6 +285,8 @@ public struct Pose: Sendable, Equatable {
     public var liz: LizardLook? = nil
     public var heading = 0.0                // on the wall or glass: radians from head-up, clockwise
     public var glass = false                // on the glass: in front of the windows
+    public var hang = false                 // hanging from the top of the screen: side-on, upside down, its toes at `y`
+    public var slope = 0.0                  // side-on up the rock's side: radians it tips, clockwise
     public var tail = "full"                // "full", "stub" (regrowing, off-colour) or "none" (just dropped)
     public var shed: String? = nil          // "dull" or "peel"
     public var hide: String? = nil          // which hide it's in (hidden, or its head out with .peek)
