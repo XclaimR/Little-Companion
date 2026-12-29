@@ -46,11 +46,13 @@ jobs:
       - run: ./scripts/package.ps1 $(if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'ci' })
       - name: It starts and keeps running
         run: |
-          $env:LC_DEMO = "1"; $env:LC_TOP = "1"
+          $env:LC_PET = "ollie"; $env:LC_DEMO = "1"; $env:LC_TOP = "1"
           $p = Start-Process "dist\Little Companion\LittleCompanion.exe" -PassThru
           Start-Sleep 15
           if ($p.HasExited) { throw "exited with $($p.ExitCode)" }
           Stop-Process $p
+      - name: A first launch opens the garden, and the pet you choose comes home
+        run: ./scripts/test-garden.ps1
       - name: The installer installs, updates and uninstalls
         run: ./scripts/test-installer.ps1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -59,3 +61,4 @@ jobs:
           path: |
             dist/*.zip
             dist/*.exe
+            dist/garden.png

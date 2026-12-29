@@ -47,7 +47,7 @@ if __name__ == '__main__':
         g = [[BRASS['o'] if x == 7 else None for x in range(15)] for _ in range(cord)] + tiny(s)
         put('hang-' + s, g); hang[s] = [HANG[s][0], HANG[s][1] - cord]
     for i in range(3): put(f'fly{i}', firefly(i))
-    put('note', note()); put('note-ticked', note(True))
+    put('note', note()); put('note-ticked', note(True)); put('note-windows', note(windows=True)); put('note-windows-ticked', note(True, True))
     pets = {}
     for n, s in SPECIES.items():
         happy = HAPPY['crested' if n in ('mango', 'pearl') else s]
@@ -60,7 +60,7 @@ if __name__ == '__main__':
                    others=[(W - len(a[0])) // 2, 168, len(a[0]), len(a)], skip=[W - 12 - len(b[0]), 168, len(b[0]), len(b)],
                    again=[62, 168, len(c[0]), len(c)], bring=[W - 12 - len(d[0]), 168, len(d[0]), len(d)],
                    done=[(SLIP[2] - len(done[0])) // 2, SLIP[3] - 24, len(done[0]), len(done)], renameTag=[TAG[0] - SLIP[0], TAG[1] - SLIP[1]], hang=hang,
-                   tick=[10, 42, 98, 13], notePoint=len(note()[0]) - 20, glyphs=GLYPHS, tag=TAG, front=FRONT,
+                   tick=[10, 42, 98, 13], notePoint=len(note()[0]) - 20, tickWindows=[10, 48, 116, 13], notePointWindows=len(note(windows=True)[0]) - 20, glyphs=GLYPHS, tag=TAG, front=FRONT,
                    move={s: dict(frames=[str(f) for f in fs], each=e, speed=v, out=out_, land=str(land)) for s, (fs, e, v, out_, land) in MOVE.items()}), open(out + '/garden.json', 'w'), sort_keys=True)
     blob += [(0, 0, 0, 0)] * (-len(blob) % W)
     write_png(out + '/garden.png', [blob[i:i + W] for i in range(0, len(blob), W)], W, len(blob) // W)

@@ -69,6 +69,6 @@ After it lands, a small note beside the real 🐾: "Change, hide or say goodbye 
 
 ## Order of work
 1. **Art first**, in Pixelwright: the garden by day and dusk, the tag, the ways out. The art critic reviews it, it's fixed, then Nishanth approves it. **Done: approved on 28 December 2026**, stills and waiting loops. What there is and which frames are reused: `tools/art/README.md`, Onboarding.
-2. Mac. **Built on 29 December 2026.** What happens in the garden is `Sources/PetCore/Garden.swift` (shared with Windows, tested); the Mac's windows are `Sources/LittleCompanion/Garden.swift`.
-3. Windows (the window and the name box are built separately there). Until then Windows keeps **Change pet** and starts with Ollie.
+2. Mac. **Built on 29 December 2026.** What happens in the garden is `Sources/PetCore/Garden.swift` (tested), and what it does with the app and the desktop is `Sources/LittleCompanion/Garden.swift`. Both are shared with Windows; the Mac's own window, typing and note are `GardenWindow.swift`.
+3. Windows. **Built on 29 December 2026**: its own window, typing and note are `Windows/GardenView.swift`.
 4. Nishanth tries it, then merge and release as v0.5.0.

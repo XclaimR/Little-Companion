@@ -721,20 +721,23 @@ import PetCore
 
     /// The brass tag on its home, if it came from the garden or you've renamed it.
     func renderTag() {
-        #if os(macOS)   // Windows gets the garden and the tags next
-        let home = brain.objects.first { [.kennel, .tree, .oak, .catTree, .rock].contains($0.kind) }
-        CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
-        guard let home, !tagLater, Store.friends[DogSprite.dog] != nil, let art = Garden.art else { tagLayer?.isHidden = true; return }
-        let l = tagLayer ?? { let l = CALayer(); l.anchorPoint = .zero; l.magnificationFilter = .nearest; panel.contentView!.layer!.addSublayer(l); tagLayer = l; return l }()
-        let kind = DogSprite.isLizard ? "lizRock" : home.kind.rawValue, size = ObjectSprite.image(id: home.id, kind: kind).1, species = DogSprite.species
-        if tagSpecies != species, let p = art.picture("hang-" + species) { tagSpecies = species; l.contents = Garden.image(p); l.bounds = CGRect(x: 0, y: 0, width: Double(p.w) * 1.5, height: Double(p.h) * 1.5) }
-        let at = art.data.hang[species]!, sink = home.kind == .kennel ? DogSprite.footRows * DogSprite.pointsPerPixel : 0
-        let pos = CGPoint(x: (CGFloat(home.x) - size.width / 2).rounded() + CGFloat(at[0]) * 1.5, y: (screenH - floorY - sink).rounded() + size.height - CGFloat(at[1]) * 1.5 - l.bounds.height)
-        if l.position != pos { l.position = pos }
+        guard !tagLater, Store.friends[DogSprite.dog] != nil, let art = Garden.art,
+              let home = brain.objects.first(where: { [.kennel, .tree, .oak, .catTree, .rock].contains($0.kind) }) else {
+            if let l = tagLayer { l.removeFromSuperlayer(); tagLayer = nil; tagSpecies = "" }
+            return
+        }
+        let l = tagLayer ?? { let l = CALayer(); l.anchorPoint = .zero; l.magnificationFilter = .nearest; tagLayer = l; return l }(), species = DogSprite.species
+        let kind = DogSprite.isLizard ? "lizRock" : home.kind.rawValue, size = ObjectSprite.image(id: home.id, kind: kind).1
+        let at = art.data.hang[species]!, high = Double(art.data.images["hang-" + species]![2]) * 1.5, sink = home.kind == .kennel ? DogSprite.footRows * DogSprite.pointsPerPixel : 0
+        let pos = CGPoint(x: (CGFloat(home.x) - size.width / 2).rounded() + CGFloat(at[0]) * 1.5, y: (screenH - floorY - sink).rounded() + size.height - CGFloat(at[1]) * 1.5 - high)
         let z = (kennelFront?.zPosition ?? 0) + 0.05   // on the kennel's front wall, on the tree, under whoever walks by
-        if l.zPosition != z { l.zPosition = z }
-        if l.isHidden { l.isHidden = false }
-        #endif
+        guard tagSpecies != species || l.position != pos || l.zPosition != z else { return }
+        CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
+        if tagSpecies != species, let p = art.picture("hang-" + species) {
+            tagSpecies = species; l.contents = Garden.image(p); l.bounds = CGRect(x: 0, y: 0, width: Double(p.w) * 1.5, height: high)
+            if l.superlayer == nil { panel.contentView!.layer!.addSublayer(l) }
+        }
+        l.position = pos; l.zPosition = z
     }
 
     func updateHitTest() {

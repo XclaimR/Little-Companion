@@ -10,7 +10,7 @@ public struct GardenInfo: Decodable, Sendable { public let species: String; let 
 public struct GardenMove: Decodable, Sendable { let frames: [String]; let each, speed: Double, out: [Double], land: String }
 public struct GardenData: Decodable, Sendable {
     public let images: [String: [Int]], pets: [String: GardenInfo], quiet: [String], flies: [[Int]], ball: [Int], spots: [String: [Int]], idle: [String: String]
-    public let wait: [String: [String: [GardenStep]]], plain: [[[UInt8]]], shade: [[UInt8]], others, skip, again, bring, done, tag, renameTag, front, tick: [Int], notePoint: Int, hang: [String: [Int]]
+    public let wait: [String: [String: [GardenStep]]], plain: [[[UInt8]]], shade: [[UInt8]], others, skip, again, bring, done, tag, renameTag, front, tick, tickWindows: [Int], notePoint, notePointWindows: Int, hang: [String: [Int]]
     public let glyphs: [String: [Int]], move: [String: GardenMove]
 }
 

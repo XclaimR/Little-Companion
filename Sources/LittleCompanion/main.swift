@@ -79,48 +79,8 @@ app.run()
         startWorld()
     }
 
-    /// The pet lives on the menu-bar screen, where the Dock's floor is.
-    func startWorld() {
-        guard world == nil, garden == nil, let screen = NSScreen.screens.first else { return }
-        let newHere = ProcessInfo.processInfo.environment["LC_PET"] == nil && Store.current == nil && !DogSprite.groups.flatMap(\.1).contains { Store.had($0.0) }
-        if newHere, let art = Garden.art { openGarden(art, screen, first: true) } else { makeWorld(World(screen: screen)) }
-        if !newHere, ProcessInfo.processInfo.environment["LC_GARDEN"] != nil { adopt() }   // testing: see Garden.open
-    }
-    func makeWorld(_ w: World) {
-        world = w
-        world?.onStateChange = { [weak self] in self?.refreshDogMenu() }
-        refreshDogMenu()
-    }
-
-    // MARK: - The garden, names, and the pets you've had
-
-    func openGarden(_ art: GardenArt, _ screen: NSScreen, first: Bool) {
-        garden = Garden(app: self, art: art, screen: screen, first: first)
-        garden?.open()
-        refreshDogMenu()
-    }
-    @objc func adopt() {
-        if let garden { garden.window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); return }
-        guard let art = Garden.art, let screen = NSScreen.screens.first else { return }
-        openGarden(art, screen, first: false)
-    }
-    /// It's yours now: written down with its name (its usual one if you left it alone) and today's date.
-    func keep(_ id: String, name: String) {
-        world?.save()   // whoever was here
-        Store.befriend(id, name: name.isEmpty || name == DogSprite.usualName(id) ? nil : name, met: Date())
-        Store.current = id
-    }
-    @objc func rename() {
-        guard renaming == nil else { renaming?.window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); return }
-        guard let art = Garden.art else { return }
-        let id = DogSprite.dog
-        renaming = RenameWindow(art: art, species: DogSprite.species, name: DogSprite.name) { [weak self] name in
-            self?.renaming = nil
-            guard let name else { return }
-            Store.befriend(id, name: name.isEmpty || name == DogSprite.usualName(id) ? nil : name)
-            self?.world?.render(); self?.refreshDogMenu()
-        }
-    }
+    @objc func adopt() { openAdopt() }
+    @objc func rename() { openRename() }
     func showNote() {
         guard let art = Garden.art, let paw = statusItem?.button?.window?.frame, NSScreen.screens.contains(where: { $0.frame.intersects(paw) }) else { return }
         note = PawNote(art: art, under: paw, login: { SMAppService.mainApp.status == .enabled }, toggle: { [weak self] in self?.switchLogin() }, closed: { [weak self] in self?.note = nil })
@@ -151,10 +111,9 @@ app.run()
         let name = DogSprite.name
         header.title = world == nil || world?.guest == true ? "Little Companion" : name
         let home = world != nil && garden == nil   // not while someone is still being chosen or on the way
-        let had = home ? DogSprite.groups.flatMap(\.1).filter { Store.had($0.0) || $0.0 == DogSprite.dog } : []
-        let pets = NSMenu()
-        for (id, _, kind) in had {
-            let item = pets.addItem(withTitle: "\(DogSprite.name(of: id)) — \(kind)", action: #selector(pickDog(_:)), keyEquivalent: "")
+        let had = yourPets, pets = NSMenu()
+        for (id, title) in had {
+            let item = pets.addItem(withTitle: title, action: #selector(pickDog(_:)), keyEquivalent: "")
             item.target = self; item.representedObject = id; item.state = id == DogSprite.dog ? .on : .off
         }
         petsItem.submenu = pets; petsItem.isHidden = had.count < 2
@@ -167,8 +126,7 @@ app.run()
     func menuWillOpen(_ menu: NSMenu) { refreshDogMenu() }
 
     func applicationWillTerminate(_ note: Notification) {
-        garden?.settleFirst(show: false)   // you'd picked one: it's here next time, by its usual name
-        world?.save()
+        quitting()
     }
 
     @objc func testBall() { world?.test(.play, "ball") }
