@@ -29,7 +29,9 @@ import PetCore
     let first: Bool
     var timer: Timer?, frozen = false, landed = false, lastPointer = CGPoint.zero
     /// The pet on its way home, in front of every window.
-    let road: NSPanel, traveller = CALayer(); var travellerKey = ""
+    let road: NSPanel, traveller = CALayer(), leaver = CALayer()
+    /// The one who lived here, on its way out.
+    var leaving: Journey?
     private let awake = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "the garden is open")   // no naps between frames
 
     init(app: AppDelegate, art: GardenArt, screen: NSScreen, first: Bool) {
@@ -47,7 +49,8 @@ import PetCore
         road.isOpaque = false; road.backgroundColor = .clear; road.hasShadow = false; road.ignoresMouseEvents = true; road.hidesOnDeactivate = false; road.isReleasedWhenClosed = false
         road.level = NSWindow.Level(NSWindow.Level.floating.rawValue + 1); road.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         let sky = NSView(); sky.wantsLayer = true; road.contentView = sky
-        traveller.magnificationFilter = .nearest; traveller.anchorPoint = .zero; sky.layer!.addSublayer(traveller)
+        road.animationBehavior = .none
+        for l in [leaver, traveller] { l.magnificationFilter = .nearest; l.anchorPoint = .zero; sky.layer!.addSublayer(l) }
 
         view.picture = { [scene] in scene.draw(typeset: typeset) }
         view.onClick = { [weak self] p in self?.click(p) }
@@ -101,7 +104,15 @@ import PetCore
         view.stopTyping()
         guard let world = app.world else { frozen = false; return }
         if world.isHidden { world.showNow() }
-        if !first { world.fade(to: 0, 0.4) }   // the one who was here goes in for a while; its life is saved
+        if !first {   // the one who was here makes way, and its home after it; its life is saved
+            let p = world.brain.pose
+            if !scene.still, !p.hidden, !p.inKennel, !world.away {
+                world.save()
+                leaving = Journey(leaving: DogSprite.dog, art: art, x: p.x / 1.5, y: (p.y ?? Double(world.floorY)) / 1.5, floor: world.floorY / 1.5, width: world.screenFrame.width / 1.5)
+                draw(leaving!, leaver, world); world.away = true
+            }
+            world.fade(to: 0, 0.4)
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + (first ? 0 : 0.45)) { [self] in
             app.keep(id, name: name)
             world.visit(id, guest: false, from: place())
@@ -174,25 +185,29 @@ import PetCore
         scene.pointer = view.bounds.contains(p) && !frozen ? here : nil
         scene.step(1 / 30)
         if window.isVisible { view.needsDisplay = true }
-        guard let j = scene.journey, let world = app.world else { return }
-        if !landed { draw(j, world) }
+        guard let world = app.world else { return }
+        if let l = leaving { l.step(1 / 30, still: false); if l.home { leaving = nil; leaver.isHidden = true } else { draw(l, leaver, world) } }
+        guard let j = scene.journey else { return }
+        if !landed { draw(j, traveller, world) }
         if j.home, !landed {   // from here on it's the real one
-            landed = true; world.land(); road.orderOut(nil)
+            landed = true
+            CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }   // one goes as the other comes, in the same frame
+            world.land(); traveller.isHidden = true
         }
         if scene.shut, window.isVisible { window.orderOut(nil) }
-        if landed, scene.shut || !window.isVisible {
+        if landed, leaving == nil, scene.shut || !window.isVisible {
             world.tagLater = false; world.render(); world.lower(after: 20)
             if first { app.showNote() }
             done()
         }
     }
-    func draw(_ j: Journey, _ world: World) {
+    func draw(_ j: Journey, _ layer: CALayer, _ world: World) {
         let im = j.pet.image, key = "\(j.pet.frame)\(j.pet.left)\(j.turned)"
         CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
-        if key != travellerKey, let p = art.picture(j.pet.name + "/" + j.pet.frame, left: j.pet.left, turned: j.turned) { travellerKey = key; traveller.contents = Self.image(p) }
+        if key != layer.name, let p = art.picture(j.pet.name + "/" + j.pet.frame, left: j.pet.left, turned: j.turned) { layer.name = key; layer.contents = Self.image(p) }
         let top = j.at.1 - Double(j.turned ? im[2] : j.pet.spot[2])
-        traveller.frame = CGRect(x: (j.at.0 - Double(im[1] / 2)).rounded() * 1.5, y: world.screenH - (top.rounded() + Double(im[2])) * 1.5, width: Double(im[1]) * 1.5, height: Double(im[2]) * 1.5)
-        traveller.opacity = scene.still ? Float(min(1, j.seconds)) : 1
+        layer.frame = CGRect(x: (j.at.0 - Double(im[1] / 2)).rounded() * 1.5, y: world.screenH - (top.rounded() + Double(im[2])) * 1.5, width: Double(im[1]) * 1.5, height: Double(im[2]) * 1.5)
+        layer.opacity = scene.still ? Float(min(1, j.seconds)) : 1
         if !road.isVisible { road.setFrame(world.screenFrame, display: false); road.orderFrontRegardless() }
     }
 

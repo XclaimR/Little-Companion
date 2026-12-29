@@ -57,7 +57,7 @@ After it lands, a small note beside the real 🐾: "Change, hide or say goodbye 
 ## Afterwards
 - The 🐾 menu uses your name for the pet. **Rename…** opens just the tag.
 - **Your pets** in the 🐾 menu, by the names you gave them, goes back to a pet you've had before (agreed 29 December 2026). It shows once you've had two.
-- Adopting another brings the ones you've never had first, and never the one on your desktop. The pet you have stays until you press **Bring them home**; Skip or Esc changes nothing.
+- Adopting another brings the ones you've never had first, and never the one on your desktop. The pet you have stays until you press **Bring them home**; then it walks, runs or flies off the side of the screen as the new one sets out, and its life is kept. Skip or Esc changes nothing.
 
 ## Not in it
 - No "play with it" practice: the cursor doesn't control our pets.

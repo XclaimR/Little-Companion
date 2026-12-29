@@ -85,7 +85,7 @@ def tiny(species):
             if k == '#': img[8 + y][3 + x] = STAMP[0]
     return img
 # where the loop's top goes, in the home's own pixels
-HANG = {'dog': (34, 18), 'cat': (27, 23), 'bird': (42, 54), 'owl': (50, 41), 'lizard': (47, 8)}
+HANG = {'dog': (34, 18), 'cat': (27, 23), 'bird': (42, 54), 'owl': (7, 53), 'lizard': (47, 8)}
 def home(species):
     """A home wearing its tag, as one picture."""
     if species == 'dog': g = thing('kennelBack'); paste(g, thing('kennelFront'), 0, 0)

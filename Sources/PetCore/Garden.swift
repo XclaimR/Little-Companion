@@ -247,21 +247,40 @@ public final class Journey {
             go(s.home - 21 - dir * 12, s.floor - 56, m.frames, m.each, 120); go(s.home - 21, s.floor - 44, ["18"], 0.1, 50)
         case "owl":
             stay(["15"], 0.25); go(here.0 + dir * 40, here.1 - 40, m.frames, m.each, 80)
-            go(s.home - 23 - dir * 10, s.floor - 70, ["19"], 0.1, 90); go(s.home - 23, s.floor - 60, ["20"], 0.1, 45)
+            let far = (s.home - 23 - dir * 10 - here.0, s.floor - 70 - here.1), a = here   // long glides, with a few slow beats between
+            for (k, f) in [(0.3, ["19"]), (0.42, m.frames), (0.72, ["19"]), (0.82, m.frames), (1, ["19"])] { go(a.0 + far.0 * k, a.1 + far.1 * k, f, m.each, 90) }
+            go(s.home - 23, s.floor - 60, ["20"], 0.1, 45)
         default:   // over the window's bottom edge and head first down the wallpaper
             let edge = s.y + 192; go(here.0 + dir * 32, edge - 1, m.frames, m.each, m.speed)
             for (i, d) in [14.0, 24, 34, 41].enumerated() { here.1 = edge + d; legs.append(Leg(secs: 0.28, frames: ["over\(i + 1)"], to: here, turned: true)) }
             if s.floor > here.1 { go(here.0, s.floor, ["21", "22", "23", "24"], m.each, m.speed, turned: true); legs.append(Leg(secs: 0.2, frames: ["26"], to: here, turned: true)) }
-            here.1 = s.floor; go(s.home - dir * 40, s.floor, m.frames, m.each, m.speed)
-            go(s.home - dir * 18, s.floor - 21, m.frames, m.each, m.speed); go(s.home, s.floor - 21, m.frames, m.each, m.speed)
+            here.1 = s.floor; go(s.home - dir * 54, s.floor, m.frames, m.each, m.speed); stay(["0"], 0.25)
+            hop(s.home - dir * 18, s.floor - 21, ["1", "3"], over: 4); go(s.home, s.floor - 21, m.frames, m.each, m.speed)
         }
         end = Self.landing(p.info.species, s); step(0, still: still)
+    }
+    /// The one who lived here makes way: off the nearest side of the screen, by its own way, from wherever it is (`x`, `y`: its feet).
+    public init(leaving name: String, art: GardenArt, x: Double, y: Double, floor: Double, width: Double) {
+        pet = GardenPet(name, art); let dir = x > width / 2 ? 1.0 : -1.0, m = pet.move, out = dir > 0 ? width + 40 : -40, left = dir < 0
+        start = (x, y); at = start; end = (out, floor); var here = start
+        func leg(_ to: (Double, Double), _ f: [String], _ secs: Double, turned: Bool = false, up: Double? = nil) { legs.append(Leg(secs: secs, frames: f, each: m.each, to: to, left: left, turned: turned, up: up)); here = to }
+        if !pet.turns {
+            leg(here, [pet.takeoff], 0.25); let to = (out, y - 60 - abs(out - x) * 0.25); end = to; leg(to, m.frames, hypot(to.0 - x, to.1 - y) / 130)
+        } else {
+            leg(here, ["0"], 0.5)
+            if floor - y > 6 {
+                if pet.info.species == "lizard" { leg((x, floor), ["21", "22", "23", "24"], (floor - y) / 70, turned: true) }
+                else { let v = sqrt(2 * Self.g * 6); leg((x + dir * 20, floor), pet.info.species == "cat" ? ["18", "19"] : ["72", "73"], (v + sqrt(v * v + 2 * Self.g * (floor - y))) / Self.g, up: v) }
+            }
+            leg((out, floor), m.frames, abs(out - here.0) / (m.speed * 1.2))
+        }
+        step(0, still: false)
     }
     var end = (0.0, 0.0)
     /// It has arrived.
     public var home: Bool { t > total }
 
-    func step(_ dt: Double, still: Bool) {
+    public func step(_ dt: Double, still: Bool) {
         t += dt; var u = t, from = start
         for l in legs {
             if u < l.secs {

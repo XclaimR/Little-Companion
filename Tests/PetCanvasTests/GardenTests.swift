@@ -82,6 +82,21 @@ private struct Watch {
     }
 }
 
+/// Whoever lived here gets off the screen from anywhere, on frames the garden has, without a jump.
+@Test func theOldPetMakesWay() {
+    for name in art.data.pets.keys { for (x, y) in [(60.0, 560.0), (500, 560), (940, 470), (300, 120)] {
+        let j = Journey(leaving: name, art: art, x: x, y: y, floor: 560, width: 980); var was = j.at, i = 0
+        #expect(was == (x, y))
+        while !j.home, i < 30 * 15 {
+            j.step(1 / 30, still: false); i += 1
+            #expect(art.data.images[name + "/" + j.pet.frame] != nil, "\(name) has no frame \(j.pet.frame)")
+            if hypot(j.at.0 - was.0, j.at.1 - was.1) >= 40 { Issue.record("\(name) jumped from \(was) to \(j.at)") }
+            was = j.at
+        }
+        #expect(j.home && (was.0 < -20 || was.0 > 1000), "\(name) is still here at \(was)")
+    } }
+}
+
 @Test func namesAreTidyAndStamped() {
     #expect(tidyName(" \u{1F43E}Marmalade Moon the Second") == " Marmalade Moo")
     #expect(tidyName("मोती") == "मोती" && tidyName("R2 D2") == "R2 D2")

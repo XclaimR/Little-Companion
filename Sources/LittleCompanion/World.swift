@@ -70,7 +70,12 @@ import PetCore
     /// Its home is shown while you're still choosing its name: nothing is saved until you bring it home.
     var guest = false
     /// It's still on its way home from the garden: its home is there, it isn't.
-    var away = false { didSet { for l in [dogLayer, emoteLayer, zzzLayer] { l.opacity = away ? 0 : 1 } } }
+    var away = false {
+        didSet {   // at once: it swaps with the garden's picture of it
+            CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
+            for l in [dogLayer, emoteLayer, zzzLayer] { l.opacity = away ? 0 : 1 }
+        }
+    }
     /// The tag goes up on its home once the garden has closed.
     var tagLater = false
     var tagLayer: CALayer?, tagSpecies = ""
