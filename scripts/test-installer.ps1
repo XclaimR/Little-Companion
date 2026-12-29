@@ -7,7 +7,7 @@ $link = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Little Companion.lnk
 $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
 $saves = "$env:LOCALAPPDATA\LittleCompanion"
 function Check($what, $ok) { if (-not $ok) { throw "FAILED: $what" }; Write-Host "ok: $what" }
-function LoginEntry { (Get-ItemProperty $run).'Little Companion' }
+function LoginEntry { if (Test-Path $run) { (Get-ItemProperty $run).'Little Companion' } }   # a new account has no Run key yet
 function Setup($options) {
     $p = Start-Process $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=dist\setup.log $options" -PassThru -Wait
     if ($p.ExitCode -ne 0) { Get-Content dist\setup.log -Tail 40; throw "setup exited with $($p.ExitCode)" }
