@@ -55,6 +55,7 @@ app.run()
                                  ("Test (cat): into the cubby", #selector(testCubby)), ("Test (cat): snub", #selector(testSnub)),
                                  ("Test (lizard): bask on the rock", #selector(testBask)), ("Test (lizard): lounge on the branch", #selector(testBranch)),
                                  ("Test (lizard): up the wall", #selector(testWall)), ("Test (lizard): onto the glass", #selector(testGlass)),
+                                 ("Test (lizard): hang from the top", #selector(testCeiling)),
                                  ("Test (lizard): hunt", #selector(testLizardHunt)), ("Test (lizard): lick a droplet", #selector(testDroplet)),
                                  ("Test (lizard): head bob / fan", #selector(testBob)), ("Test (lizard): shed", #selector(testShed)),
                                  ("Test (lizard): drop its tail", #selector(testTailDrop)), ("Test (lizard): regrowing tail", #selector(testStub))] {
@@ -164,6 +165,7 @@ app.run()
     @objc func testBranch() { world?.test(.climb, "branch") }
     @objc func testWall() { world?.test(.climb, "wall") }
     @objc func testGlass() { world?.test(.climb, "glass") }
+    @objc func testCeiling() { world?.test(.climb, "ceiling") }
     @objc func testLizardHunt() { world?.test(.hunt) }
     @objc func testDroplet() { world?.test(.drink, "drop") }
     @objc func testBob() { world?.test(.bob) }

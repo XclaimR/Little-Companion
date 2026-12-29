@@ -92,6 +92,7 @@ import WinSDK
         if visible { orderFrontRegardless() }
     }
 
+    func showHere() { orderFrontRegardless() }   // Spaces are a Mac thing
     func orderFrontRegardless() {
         if canvas == nil || !IsWindow(window) { build() }
         visible = true

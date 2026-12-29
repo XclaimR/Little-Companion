@@ -107,6 +107,7 @@ extension Garden {
         self.h = nil; Self.all[Int(bitPattern: h)] = nil
         DestroyWindow(h)
     }
+    var here: Bool { true }
     var isVisible: Bool { IsWindowVisible(h) }
     /// The picture's place on the screen in points, y up, and the height of the title bar over it.
     var content: CGRect {

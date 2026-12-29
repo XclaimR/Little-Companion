@@ -11,7 +11,7 @@ Chameleons (with colour change) come later as their own family, like the owls. L
 - **Grass** (a bottom strip): seen side-on. It's the hub between the other two surfaces.
 - **Wall** (wallpaper): seen from above, showing the back. It's behind windows, and gets there by climbing up from the back of the grass.
 - **Glass**: belly pressed flat, in front of windows. It gets there by turning toward you and rearing up from the front of the grass. The view turns from side-on to belly-flat.
-- **Moving between them**: glass and wall don't connect directly; it comes down to the grass to switch. It climbs down the way it went up, and from the glass it can drop onto the grass, landing on all fours.
+- **Moving between them**: glass and wall don't connect directly; it comes down to the grass to switch. It climbs down the way it went up. It never jumps or drops (see the changes of 2026-12-29).
 - **Glass rules**: at most ~15% of its body may cover a window, never the frontmost window. It crawls off if you move a window under it, and stays off the glass while you're busy (typing or full screen). It never climbs window tops.
 
 ## Home and warmth
@@ -44,7 +44,7 @@ Chameleons (with colour change) come later as their own family, like the owls. L
 
 ## Clumsy and Reduce Motion
 - **Clumsy lizards** sometimes slip a little down the glass and grip again, or miss a lunge at a bug and bump their nose on the glass.
-- **Reduce Motion**: slow crawling only. No dashes, lunges or glass drops; it climbs down instead. A dropped tail doesn't wiggle.
+- **Reduce Motion**: slow crawling only. No dashes or lunges. A dropped tail doesn't wiggle.
 
 ## Build order
 1. Models and assets in Pixelwright, critiqued by the art-critic agent and fixed, then shown to the user for approval.
@@ -56,3 +56,8 @@ Chameleons (with colour change) come later as their own family, like the owls. L
 ## Changes after the art review (2026-12-08)
 - **Home objects**: a big wild rock (a flat slab on two stones) with a crevice under it, a branch growing in mid-air from the side of the screen to lounge on (reached by climbing the wallpaper), the basking dome clipped under that branch and warming the rock below, a cork-bark tube hide beside the half log, and a bromeliad growing from the grass instead of the potted plant (they climb it and drink from its cup).
 - **Where they sleep by day**: no fixed bed. Each lizard picks its spot (rock crevice, cork tube, half log, bromeliad leaves, the high branch) through the learned-preferences engine, the same way the dogs learn favourites: each develops its own favourite over time, with an occasional change. This replaces "sleep in the hide by day".
+
+## Changes after living with them (2026-12-29)
+- **Lizards never jump.** They climb up and down everything: up the side of the rock instead of popping onto it, down the glass instead of letting go (at a run if you get busy), and up the rock when they come home from the garden. Their toes stay on the grass until they have hold of the wall or the glass.
+- **The ceiling**: a fourth place to be, the top of the desktop (just under the menu bar). It climbs the wallpaper to the top, turns over and walks along upside down, hanging by its toes. It's behind the windows, like the wall, and is only reached by way of the wall. It picks a stretch no window covers, and doesn't go if there is none.
+- **Walking in bursts**: very quick dashes of only a few steps (16–36 points, about half that when it's cold), then a dead stop, mostly short, with a longer look about and a lick of the air now and then.

@@ -6,10 +6,12 @@ import AppKit
 final class DesktopPanel: NSPanel {
     /// Just above the desktop icons, in front of every window, or in front of that.
     enum Depth { case desktop, front, over }
-    var depth: Depth { didSet { level = depth.level } }
+    var depth: Depth { didSet { level = depth.level; settle() } }
+    private let onTop: Bool
     func fade(to alpha: CGFloat, _ secs: Double) { NSAnimationContext.runAnimationGroup { $0.duration = secs; animator().alphaValue = alpha } }
     init(frame: NSRect, onTop: Bool) {
         depth = onTop ? .front : .desktop
+        self.onTop = onTop
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isOpaque = false
         backgroundColor = .clear
@@ -20,6 +22,20 @@ final class DesktopPanel: NSPanel {
         ignoresMouseEvents = true
         level = depth.level
         animationBehavior = .none   // its home fades in, it doesn't zoom in like a window
+        settle()
+    }
+
+    /// Shown on the Space you're on, and there it stays.
+    func showHere() {
+        collectionBehavior = [.moveToActiveSpace, .transient, .ignoresCycle]
+        orderFrontRegardless()
+        settle()
+    }
+
+    /// Behind your windows it's on every Space, like the wallpaper. In front of them (an adoption, a lizard on
+    /// the glass) it keeps to one Space, or it would be over your full-screen apps too.
+    private func settle() {
+        if depth == .over || depth == .front && !onTop { collectionBehavior = [.transient, .ignoresCycle]; return }
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         if onTop { collectionBehavior.insert(.fullScreenAuxiliary) }   // LC_TOP (testing, recordings): visible over full-screen apps too
     }

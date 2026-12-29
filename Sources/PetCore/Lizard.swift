@@ -31,11 +31,11 @@ public struct LizardState: PetState {
     public var attentionCooldown: Double?
     public var species: Species?
     public var name: String?             // which lizard: zest, rumble, gremlin, disco, duchess
-    public var surface: String?          // "grass" (nil), "rock", "branch", "hide", "wall", "glass"
-    public var y: Double?                // side-on: its feet; on the wall or glass: the middle of its body (screen points from the top)
+    public var surface: String?          // "grass" (nil), "rock", "branch", "hide", "wall", "glass", "ceiling" (hanging from the screen's top)
+    public var y: Double?                // side-on: its feet (on the ceiling too, its body below them); on the wall or glass: the middle of its body (screen points from the top)
     public var heading: Double?          // on the wall or glass: radians from head-up, clockwise
     public var route: [Leg]?             // where it's crawling, leg by leg (each leg on one surface)
-    public var turn: String?, turnAt: Double?, turnLen: Double?   // changing surface ("grass>wall", "glass>drop", …): since, and for how long
+    public var turn: String?, turnAt: Double?, turnLen: Double?   // changing surface ("grass>wall", "wall>ceiling", …): since, and for how long
     public var hide: String?             // the hide it's in, or going into
     public var walked: Double?           // points crawled, for the walk frames
     public var cold: Double?             // warmth as a need: 0 warm … 1 cold and sluggish
@@ -74,6 +74,7 @@ public enum LizardHome {
     public static let rockTop = 31.5                 // toes on the slab, above the grass
     public static let rockSpan = -24.0...24.0        // along the slab, from the rock's centre
     public static let rockHalf = 54.0
+    public static let rockFoot = rockSpan.upperBound + rockTop   // where the climb up its side (45°) starts, from the rock's centre
     public static let crevice = -7.0                 // the crevice under the slab, from the rock's centre
 }
 
@@ -97,7 +98,8 @@ public func repairLizardHome(_ objects: inout [PetObject], minX: Double, maxX: D
 }
 
 /// A lizard's brain: the grass (side-on), the wallpaper behind the windows (its back), the screen's glass in front of them
-/// (its belly, never over your front window), its rock, hides and the branch up high.
+/// (its belly, never over your front window), its rock, hides and the branch up high, and the top of the screen, where it
+/// hangs upside down by its toes. It never jumps: it climbs up and down everything.
 public struct LizardBrain: PetBrain {
     public var s: LizardState
     public internal(set) var lastScores: [String] = []
@@ -115,7 +117,8 @@ public struct LizardBrain: PetBrain {
     public init(state: LizardState) { s = state }
 
     static let walkSpeed = 26.0, crawlSpeed = 20.0, dashSpeed = 120.0
-    static let surfaceGap = 30.0     // on the wall or glass, the middle of its body just above the grass
+    static let surfaceGap = 30.0     // on the wall or glass, the middle of its body just above the grass (or below the ceiling)
+    static let branchGap = 14.0      // and just above the branch, sideways on
     static let glassShare = 0.15     // at most this much of its body over a window
 
     /// Each lizard's flavour (see docs/lizards-design.md).
@@ -154,13 +157,13 @@ public struct LizardBrain: PetBrain {
     /// Side-on surfaces: where its toes are.
     func sideY(_ surface: String, _ env: Environment) -> Double {
         switch surface {
-        case "rock": env.floorY - LizardHome.rockTop
+        case "rock": env.floorY - min(LizardHome.rockTop, max(0, LizardHome.rockFoot - abs(s.x - rockX)))   // up its side, then level
+        case "ceiling": env.topY
         case "branch": env.floorY - LizardHome.branchH
         default: env.floorY
         }
     }
     var branchRange: ClosedRange<Double> { edge + LizardHome.branchSpan.lowerBound ... edge + LizardHome.branchSpan.upperBound }
-    var rockRange: ClosedRange<Double> { rockX + LizardHome.rockSpan.lowerBound ... rockX + LizardHome.rockSpan.upperBound }
     func ground(_ env: Environment) -> ClosedRange<Double> { env.minX...env.maxX }
     func hideX(_ id: String) -> Double {
         switch id {
@@ -219,46 +222,56 @@ public struct LizardBrain: PetBrain {
         return nil
     }
 
+    /// Somewhere along the top of the screen it can be seen hanging (nil: windows are all along it).
+    mutating func ceilingSpot(_ env: Environment) -> Double? {
+        for _ in 0..<16 {
+            let x = rand(env.minX...env.maxX), b = Box(x: x - 30, y: env.topY, w: 60, h: 24)
+            if !env.windows.contains(where: { $0.box.x < b.maxX && $0.box.maxX > b.x && $0.box.y < b.maxY && $0.box.maxY > b.y }) { return x }
+        }
+        return nil
+    }
+
     // MARK: - Getting about
 
     /// The legs from where it is to `dest`: down to the grass first if it has to (glass and wall only meet through the grass),
-    /// up the wall from the back of the grass, onto the glass from the front, the branch by way of the wall.
+    /// up the wall from the back of the grass, onto the glass from the front, the branch and the ceiling by way of the wall.
     mutating func path(to dest: Leg, _ env: Environment) -> [Leg] {
         var legs: [Leg] = []
-        let fy = env.floorY, low = fy - Self.surfaceGap, y = s.y ?? fy
-        var gx = s.x
+        let fy = env.floorY, low = fy - Self.surfaceGap, high = env.topY + Self.surfaceGap, y = s.y ?? fy, g = ground(env)
         func side(_ surface: String, _ x: Double) -> Leg { Leg(surface, x, sideY(surface, env)) }
+        let hangX = clamp(dest.x + (s.x < dest.x ? -1 : 1) * rand(60...220), g)   // onto the ceiling a little way off, then along it
         switch here {
+        case "ceiling":
+            if dest.surface == "ceiling" { return [dest] }
+            legs.append(Leg("wall", s.x, high))
+            if dest.surface == "wall" { return legs + [dest] }
+            if dest.surface == "branch" { return legs + [Leg("wall", branchWay(env).wallX, branchWay(env).y)] + ontoBranch(env) + [dest] }
+            legs += [Leg("wall", s.x, low), side("grass", s.x)]
         case "wall":
             if dest.surface == "wall" { return [dest] }
+            if dest.surface == "ceiling" { return [Leg("wall", hangX, high), dest] }
             if dest.surface == "branch" { return [Leg("wall", branchWay(env).wallX, branchWay(env).y)] + ontoBranch(env) + [dest] }
             legs += [Leg("wall", s.x, low), side("grass", s.x)]
         case "branch":
             if dest.surface == "branch" { return [dest] }
             legs += [side("branch", branchWay(env).tipX), Leg("wall", branchWay(env).tipX, branchWay(env).y), Leg("wall", branchWay(env).wallX, branchWay(env).y)]   // off the tip, onto the wall
             if dest.surface == "wall" { return legs + [dest] }
+            if dest.surface == "ceiling" { return legs + [Leg("wall", hangX, high), dest] }
             legs += [Leg("wall", branchWay(env).wallX, low), side("grass", branchWay(env).wallX)]
         case "glass":
             if dest.surface == "glass" && Self.glassLineOK(s.x, y, dest.x, dest.y, env) { return [dest] }   // else down and up again
-            if !(!calm && fy - y < 300 && rand(0...1) < 0.5) { legs.append(Leg("glass", s.x, low)) }   // climbs down, or lets go and drops
-            legs.append(side("grass", s.x))
+            legs += [Leg("glass", s.x, low), side("grass", s.x)]
         case "rock":
             if dest.surface == "rock" { return [dest] }
-            let ex = dest.x < rockX ? rockRange.lowerBound : rockRange.upperBound
-            gx = dest.x < rockX ? rockX - LizardHome.rockHalf - 8 : rockX + LizardHome.rockHalf + 8
-            legs += [side("rock", ex), side("grass", gx)]
+            legs += [Leg("rock", rockX + LizardHome.rockFoot, fy), side("grass", rockX + LizardHome.rockFoot)]
         case "hide":
             if dest.surface == "hide" && s.hide == destHide { return [dest] }
             legs.append(side("grass", s.x))
         default: break
         }
-        if let l = legs.last { gx = l.x }
-        let g = ground(env)
         switch dest.surface {
-        case "rock":
-            let left = gx < rockX
-            legs += [side("grass", clamp(left ? rockX - LizardHome.rockHalf - 8 : rockX + LizardHome.rockHalf + 8, g)),
-                     side("rock", left ? rockRange.lowerBound : rockRange.upperBound), dest]
+        case "rock": legs += [side("grass", rockX + LizardHome.rockFoot), dest]   // up its right side: the left one is at the screen's edge
+        case "ceiling": legs += [side("grass", hangX), Leg("wall", hangX, low), Leg("wall", hangX, high), dest]
         case "wall", "glass": let x0 = clamp(dest.x, g); legs += [side("grass", x0), Leg(dest.surface, x0, low), dest]
         case "branch": legs += [side("grass", branchWay(env).wallX), Leg("wall", branchWay(env).wallX, low), Leg("wall", branchWay(env).wallX, branchWay(env).y)] + ontoBranch(env) + [dest]
         case "hide": legs += [side("grass", dest.x), dest]
@@ -270,45 +283,38 @@ public struct LizardBrain: PetBrain {
 
     /// The way up to the branch: up the wallpaper just right of the rock (clear of it and of the basking dome), then
     /// sideways onto the branch's tip. `y`: the middle of its body on the wall, level with the branch.
-    func branchWay(_ env: Environment) -> (wallX: Double, tipX: Double, y: Double) { (rockX + LizardHome.rockHalf + 12, edge + 122, env.floorY - LizardHome.branchH - 14) }
+    func branchWay(_ env: Environment) -> (wallX: Double, tipX: Double, y: Double) { (rockX + LizardHome.rockHalf + 12, edge + 122, env.floorY - LizardHome.branchH - Self.branchGap) }
     func ontoBranch(_ env: Environment) -> [Leg] { [Leg("wall", branchWay(env).tipX, branchWay(env).y), Leg("branch", branchWay(env).tipX, sideY("branch", env))] }
 
     mutating func go(_ dest: Leg, _ env: Environment) { s.route = path(to: dest, env) }
 
-    /// Changing surface: turning toward the wall or the glass, rearing up, climbing down, dropping off the glass.
+    /// Changing surface: turning toward the wall or the glass, rearing up, climbing down, taking hold of the ceiling.
     mutating func changeSurface(to next: Leg, _ env: Environment) {
-        let from = here, y = s.y ?? env.floorY
-        var len = 0.7, kind = "\(from)>\(next.surface)"
+        let from = here
+        var len = 0.7
         switch (from, next.surface) {
-        case ("glass", "grass") where y < env.floorY - Self.surfaceGap - 4:   // let go: drops to the grass and lands on all fours
-            kind = "drop"; len = sqrt(2 * max(0, env.floorY - y) / Toss.g) + 0.35
-        case ("grass", "rock"), ("rock", "grass"): len = 0.35
+        case ("grass", "rock"), ("rock", "grass"):   // just walks on: its side starts level with the grass
+            s.surface = next.surface == "rock" ? "rock" : nil; s.y = sideY(next.surface, env); return
         case ("grass", "hide"), ("hide", "grass"): len = 0.4
-        case ("wall", "branch"), ("branch", "wall"): len = 0.6
+        case ("wall", "branch"), ("branch", "wall"), ("wall", "ceiling"), ("ceiling", "wall"): len = 0.6
         default: break
         }
-        s.turn = kind; s.turnAt = s.time; s.turnLen = calm ? len * 1.5 : len
-        if kind == "drop" { s.heading = 0; return }   // falls from where it is; lands in `turnDone`
+        s.turn = "\(from)>\(next.surface)"; s.turnAt = s.time; s.turnLen = calm ? len * 1.5 : len
         s.surface = next.surface == "grass" ? nil : next.surface
         if Self.flat(next.surface) {
-            if !Self.flat(from) { s.y = next.y; s.heading = 0 }
+            if !Self.flat(from) { s.y = next.y; s.heading = from == "ceiling" ? .pi : from == "branch" ? .pi / 2 : 0 }   // head first
         } else {
             s.y = sideY(next.surface, env); s.heading = nil
-            if Self.flat(from) || from == "hide" { s.facing = next.x >= s.x ? 1 : -1 }
+            if let on = s.route?.first(where: { abs($0.x - s.x) > 0.5 }) { s.facing = on.x > s.x ? 1 : -1 }   // the way it's going on
         }
         if next.surface == "hide" { s.hide = s.activity.target } else if from == "hide" { s.hide = nil }
-    }
-
-    mutating func turnDone(_ env: Environment) {
-        if s.turn == "drop" { s.surface = nil; s.y = env.floorY; s.heading = nil }
-        s.turn = nil; s.turnAt = nil; s.turnLen = nil
     }
 
     var sluggish: Double { day && (s.cold ?? 0) > 0.45 ? 0.45 : 1 }   // a day lizard on a cold morning, before it has basked
 
     /// Crawls along its route. false: it's there (or has nowhere to go).
     mutating func travel(_ dt: Double, _ a: inout Activity, _ env: Environment) -> Bool {
-        if let t = s.turnAt { if s.time - t < (s.turnLen ?? 0) { return true }; turnDone(env) }
+        if let t = s.turnAt { if s.time - t < (s.turnLen ?? 0) { return true }; s.turn = nil; s.turnAt = nil; s.turnLen = nil }
         guard var r = s.route, let leg = r.first else { s.route = nil; s.burstUntil = nil; s.pauseUntil = nil; return false }
         if leg.surface != here {
             if leg.surface == "glass", !Self.glassColumnOK(leg.x, r.last(where: { $0.surface == "glass" })?.y ?? leg.y, env) {   // you got busy, or a window came: not now
@@ -317,18 +323,19 @@ public struct LizardBrain: PetBrain {
             changeSurface(to: leg, env); return true
         }
         var speed = (a.running == true && !calm ? Self.dashSpeed : Self.flat(here) ? Self.crawlSpeed : Self.walkSpeed) * (a.running == true ? 1 : sluggish)
-        // Lizards get about in bursts: a quick dash of a few steps, then a dead stop to look about. A creep up on a bug, a
+        // Lizards get about in bursts: a very quick dash of a few steps, then a dead stop. A creep up on a bug, a
         // dash away and Reduce Motion stay steady.
         if !calm && a.running != true && a.phase != "creep" {
             if s.time < (s.pauseUntil ?? 0) { return true }
-            if let b = s.burstUntil, s.time >= b {   // the burst is over: freeze a moment (a quick lick of the air, now and then)
+            if let b = s.burstUntil, s.time >= b {   // the burst is over: freeze a moment (a longer look about, now and then, with a lick of the air)
                 s.burstUntil = nil
-                s.pauseUntil = s.time + (day ? rand(0.4...1.2) : rand(0.8...2.0))
-                if rand(0...1) < 0.2 { s.lickUntil = s.time + 0.4 }
+                let look = rand(0...1) < 0.15
+                s.pauseUntil = s.time + (look ? rand(1.0...2.2) : day ? rand(0.2...0.6) : rand(0.35...0.9))
+                if look { s.lickUntil = s.time + 0.4 }
                 return true
             }
-            if s.burstUntil == nil { s.burstUntil = s.time + rand(0.3...0.8) * (sluggish < 1 ? 0.6 : 1) }
-            speed *= 3
+            if s.burstUntil == nil { s.burstUntil = s.time + rand(0.15...0.35) }   // 16-36 pt on the grass; about half that when it's cold
+            speed *= 4
         }
         let step = speed * dt
         if Self.flat(here) {
@@ -338,7 +345,8 @@ public struct LizardBrain: PetBrain {
             s.walked = (s.walked ?? 0) + min(step, d)
             if d > step { return true }
         } else {
-            let dx = leg.x - s.x
+            let dx = leg.x - s.x, step = here == "rock" ? step * 0.7 : step   // slower on the rock, up its side and down
+            defer { s.y = sideY(here, env) }
             if abs(dx) > 0.5 { s.facing = dx > 0 ? 1 : -1 }
             s.walked = (s.walked ?? 0) + min(step, abs(dx))
             if abs(dx) > step { s.x += dx > 0 ? step : -step; return true }
@@ -348,6 +356,12 @@ public struct LizardBrain: PetBrain {
         s.route = r.isEmpty ? nil : r
         if r.isEmpty { s.burstUntil = nil; s.pauseUntil = nil }
         return !r.isEmpty
+    }
+
+    /// On the rock's side: which way it tips (1 clockwise, -1 the other way), 0 on the level.
+    var onSlope: Double {
+        let d = s.x - rockX
+        return here == "rock" && abs(d) > LizardHome.rockSpan.upperBound && abs(d) < LizardHome.rockFoot ? (d > 0 ? 1 : -1) : 0
     }
 
     // MARK: - Choosing
@@ -383,6 +397,7 @@ public struct LizardBrain: PetBrain {
         c.append(.init(act: .climb, target: "wall", score: 0.35 * roam))
         c.append(.init(act: .climb, target: "glass", score: env.busyHands || env.systemBusy ? 0 : 0.25 * roam))
         c.append(.init(act: .climb, target: "branch", score: 0.2 * roam))
+        c.append(.init(act: .climb, target: "ceiling", score: 0.25 * roam))
         c.append(.init(act: .bob, target: nil, score: 0.12 * lively * (s.name == "disco" ? 2.5 : 1)))
         c.append(.init(act: .idle, target: nil, score: 0.7 * (0.5 + p.laziness) * (1 - 0.5 * circ)))
         c.append(.init(act: .lookAround, target: nil, score: 0.25 * (0.5 + p.curiosity) * lively))
@@ -428,6 +443,7 @@ public struct LizardBrain: PetBrain {
             switch target {
             case "glass": if let (x, y) = glassSpot(env) { dest = Leg("glass", x, y) } else { s.activity.remaining = 0 }
             case "branch": dest = Leg("branch", rand(branchRange), sideY("branch", env))
+            case "ceiling": if let x = ceilingSpot(env) { dest = Leg("ceiling", x, env.topY) } else { s.activity.remaining = 0 }
             default: let (x, y) = wallSpot(env); dest = Leg("wall", x, y)
             }
         default: break
@@ -565,7 +581,7 @@ public struct LizardBrain: PetBrain {
         if s.activity.remaining <= 0 { end(env) }
     }
 
-    /// Off the glass now: a step sideways to where it may be, else down (or a drop).
+    /// Off the glass now: a step sideways to where it may be, else straight down and off.
     mutating func offTheGlass(_ env: Environment) {
         let y = s.y ?? env.floorY, again = s.activity.phase == "off"
         finish()
@@ -573,8 +589,9 @@ public struct LizardBrain: PetBrain {
         if !again, !env.busyHands && !env.systemBusy, let dx = [40.0, -40, 80, -80, 140, -140].first(where: { ground(env).contains(s.x + $0) && Self.glassOK(s.x + $0, y, env) }) {
             s.route = [Leg("glass", s.x + dx, y)]; return
         }
-        let x = clamp(s.x, ground(env))   // lets go and drops (under Reduce Motion it climbs down)
-        s.route = (calm ? [Leg("glass", x, env.floorY - Self.surfaceGap)] : []) + [Leg("grass", x, env.floorY)]
+        let x = clamp(s.x, ground(env))
+        s.activity.running = !calm   // quickly, out of your way (under Reduce Motion at a crawl)
+        s.route = [Leg("glass", x, env.floorY - Self.surfaceGap), Leg("grass", x, env.floorY)]
     }
 
     mutating func end(_ env: Environment) {
@@ -608,8 +625,8 @@ public struct LizardBrain: PetBrain {
             var nx = clamp(s.x + (s.x - cx) * k, ground(env)), ny = clamp(y + (y - cy) * k, (env.topY + 40)...(env.floorY - Self.surfaceGap))
             if here == "glass" && !Self.glassOK(nx, ny, env) { nx = s.x; ny = env.floorY - Self.surfaceGap }
             s.route = [Leg(here, nx, ny)]
-        } else if here == "grass" {
-            s.route = [Leg("grass", clamp(s.x + (s.x >= cx ? 1 : -1) * rand(60...120), ground(env)), env.floorY)]
+        } else if here == "grass" || here == "ceiling" {
+            s.route = [Leg(here, clamp(s.x + (s.x >= cx ? 1 : -1) * rand(60...120), ground(env)), sideY(here, env))]
         }
     }
 
@@ -627,7 +644,7 @@ public struct LizardBrain: PetBrain {
         s.lastCursorX = env.cursorX; s.lastCursorY = env.cursorY
         if let u = s.attentionUntil, s.time > u { s.attention = nil; s.attentionUntil = nil }
         guard let cx = env.cursorX, let cy = env.cursorY, here != "hide", s.activity.act != .sleep, s.turnAt == nil else { return }
-        let my = Self.flat(here) ? (s.y ?? env.floorY) : (s.y ?? env.floorY) - 18
+        let my = Self.flat(here) ? (s.y ?? env.floorY) : (s.y ?? env.floorY) + (here == "ceiling" ? 18 : -18)
         let near = hypot(cx - s.x, cy - my)
         s.frights = (s.frights ?? []).filter { s.time - $0 < 5 }
         if near < 160 && speed > 700 {
@@ -766,7 +783,8 @@ public struct LizardBrain: PetBrain {
         var p = Pose(x: s.x, facing: s.facing, anim: .stand, carrying: nil, emote: s.emote, twitch: false)
         p.y = s.y; p.act = a.act; p.attention = s.attention
         p.lookX = s.lastCursorX; p.lookY = s.lastCursorY
-        p.heading = s.heading ?? 0; p.glass = here == "glass" || s.turn == "glass>grass" || s.turn == "drop"
+        p.heading = s.heading ?? 0; p.glass = here == "glass" || s.turn == "glass>grass"
+        p.hang = here == "ceiling"; p.slope = onSlope * .pi / 4
         p.tail = tailStage; p.shed = shedStage; p.lamp = a.act == .bask
         p.bubble = s.time < (s.bubbleUntil ?? 0)
         p.walkPhase = s.walked ?? 0
@@ -778,18 +796,18 @@ public struct LizardBrain: PetBrain {
             let t = (s.time - at) / max(len, 0.01)
             p.anim = .walk
             switch kind {
-            case "grass>wall": p.liz = t < 0.5 ? .rearBack : .backTurn
-            case "wall>grass": p.liz = t < 0.5 ? .backTurn : .rearBack
-            case "grass>glass": p.liz = t < 0.5 ? .rearBelly : .bellyTurn
-            case "glass>grass": p.liz = t < 0.5 ? .bellyTurn : .rearBelly
-            case "drop":
-                let fall = len - 0.35, e = s.time - at, y0 = s.y ?? 0
-                if let fy = s.route?.first?.y, e < fall { p.y = y0 + (fy - y0) * pow(e / max(fall, 0.01), 2); p.liz = .bellySlip }
-                else { p.y = s.route?.first?.y ?? y0; p.liz = .land; p.glass = false }
-            case "wall>branch", "branch>wall": p.liz = t < 0.5 ? .backTurn : .rearBack
+            // Its toes stay on the grass, branch or ceiling until it has hold of the wall or glass (and the other way round).
+            case "grass>wall", "grass>glass":
+                if t < 0.5 { p.liz = kind == "grass>wall" ? .rearBack : .rearBelly; p.y = (s.y ?? 0) + Self.surfaceGap } else { p.liz = kind == "grass>wall" ? .backTurn : .bellyTurn }
+            case "wall>grass", "glass>grass":   // down head first
+                if t < 0.5 { p.liz = kind == "wall>grass" ? .backTurn : .bellyTurn; p.heading = .pi; p.y = (s.y ?? 0) - Self.surfaceGap } else { p.liz = .land }
+            case "wall>branch": if t < 0.5 { p.liz = .backTurn; p.heading = -.pi / 2; p.y = (s.y ?? 0) - Self.branchGap } else { p.liz = .stand }
+            case "branch>wall": if t < 0.5 { p.liz = .stand; p.y = (s.y ?? 0) + Self.branchGap } else { p.liz = .backTurn }
+            case "wall>ceiling": if t < 0.5 { p.liz = .backTurn; p.hang = false; p.y = (s.y ?? 0) + Self.surfaceGap } else { p.liz = .stand }
+            case "ceiling>wall": if t < 0.5 { p.liz = .stand; p.hang = true; p.y = (s.y ?? 0) - Self.surfaceGap } else { p.liz = .backTurn }
             case "grass>hide": p.liz = t < 0.6 ? .walk : .hidden; p.hide = s.hide
             case "hide>grass": p.liz = .peek; p.hide = s.hide
-            default: p.liz = .land
+            default: p.liz = .stand
             }
             return p
         }
