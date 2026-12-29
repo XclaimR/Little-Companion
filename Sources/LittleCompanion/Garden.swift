@@ -54,8 +54,8 @@ import PetCore
     }
 
     func open() {
-        road.orderFrontRegardless()   // empty until someone sets out: opening it then would show a gap
         window.show()
+        road.showHere()   // empty until someone sets out: opening it then would show a gap. After the window, to be on its Space
         let t = Timer(timeInterval: 1 / 30, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
         RunLoop.main.add(t, forMode: .common); timer = t
         // LC_GARDEN=moth plays itself with that pet; LC_GARDEN=moth:Luna names it too (testing the real screen).
@@ -83,7 +83,7 @@ import PetCore
         view.type(scene.name)
         guard first, let screen = NSScreen.screens.first else { return }   // with a pet at home already, home changes only once you bring the new one
         if app.world == nil { app.makeWorld(World(screen: screen, guest: id)); app.world?.panel.fade(to: 0, 0) }
-        app.world?.visit(id, guest: true, from: place())
+        app.world?.visit(id, guest: true, from: place(), front: window.here)
         app.world?.fade(to: 1, 2)
     }
     func again() {
@@ -95,6 +95,7 @@ import PetCore
         frozen = true
         let id = scene.pets[0].name, name = scene.name.trimmingCharacters(in: .whitespaces)
         view.stopTyping()
+        if window.here { road.showHere() }   // the garden may have been on its way to its Space when it opened
         guard let world = app.world else { frozen = false; return }
         if world.isHidden { world.showNow() }
         if !first {   // the one who was here makes way, and its home after it; its life is saved
@@ -108,7 +109,7 @@ import PetCore
         }
         later((first ? 0 : 0.85)) { [self] in
             app.keep(id, name: name)
-            world.visit(id, guest: false, from: place())
+            world.visit(id, guest: false, from: place(), front: window.here)
             world.fade(to: 1, first ? 0.3 : 0.8)
             scene.place = place(); scene.bring()
         }
@@ -127,7 +128,7 @@ import PetCore
         app.keep(id, name: "")
         if app.world == nil { app.makeWorld(World(screen: screen, guest: id)) }
         guard let world = app.world else { return }
-        world.visit(id, guest: false, from: place()); world.tagLater = false; world.land()
+        world.visit(id, guest: false, from: place(), front: window.here); world.tagLater = false; world.land()
         if show { world.fade(to: 1, 1); world.lower(after: 20); app.showNote() }
     }
 
@@ -220,14 +221,14 @@ import PetCore
 extension World {
     var homeX: Double { brain.objects.first { [.kennel, .tree, .oak, .catTree, .rock].contains($0.kind) }?.x ?? Double(minX) }
 
-    /// Its home is put up, in front of your windows, for a pet still in the garden.
-    func visit(_ id: String, guest: Bool, from window: GardenPlace) {
+    /// Its home is put up, in front of your windows if you're where the garden is, for a pet still in the garden.
+    func visit(_ id: String, guest: Bool, from window: GardenPlace, front: Bool) {
         if DogSprite.dog != id { save(); self.guest = guest; swapIn(id) } else { self.guest = guest }
         away = true; tagLater = true
         var p = window; p.floor = floorY / 1.5; p.home = homeX / 1.5
         let at = Journey.landing(DogSprite.species, p)
         brain.arrive(x: at.0 * 1.5, up: (p.floor - at.1) * 1.5, facing: DogSprite.species == "dog" && p.home < p.x ? -1 : 1, floorY: Double(floorY))
-        panel.depth = .front
+        panel.depth = front ? .front : .desktop   // never in front of an app on another Space
         if !isHidden { panel.orderFrontRegardless() }
         render()
         save()

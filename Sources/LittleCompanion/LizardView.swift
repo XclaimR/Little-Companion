@@ -143,7 +143,7 @@ extension World {
     /// put away when nothing is there.
     func showGlass() {
         let g = glassPanel ?? {
-            let g = DesktopPanel(frame: screenFrame, onTop: true)
+            let g = DesktopPanel(frame: screenFrame, onTop: onTop); g.depth = .front
             let view = ClickView(frame: NSRect(origin: .zero, size: screenFrame.size))
             view.wantsLayer = true
             view.onClick = { [weak self] _ in guard let self else { return }; self.brain.poke(env: self.environment()); self.render() }
@@ -151,7 +151,7 @@ extension World {
             glassPanel = g
             return g
         }()
-        if !g.isVisible && !isHidden { g.orderFrontRegardless() }   // shown without taking focus
+        if !g.isVisible && !isHidden { g.showHere() }   // shown without taking focus, and only on this Space
     }
 
     /// Back behind the windows: the lizard's layers on the desktop panel, the glass panel put away.
