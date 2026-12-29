@@ -117,7 +117,7 @@ def tick_box(on):
 NOTE_LINES = ['Change, hide or', 'say goodbye here.']
 def note(ticked=False, windows=False):
     """A slip of paper with a little pointer to the paw: up to the menu bar on a Mac, down to the taskbar on Windows."""
-    lines = NOTE_LINES + (['No    ? Look under ^.'] if windows else [])
+    lines = NOTE_LINES + (['No    ? Look under'] if windows else [])
     w, body = (136 if windows else 118), 14 + 12 * len(lines) + 19; tip = 6; h = body + tip
     top = 0 if windows else tip; at = w - 20
     g = [[None] * w for _ in range(h)]
@@ -130,7 +130,11 @@ def note(ticked=False, windows=False):
         for x in range(-half, half + 1):
             if 0 <= y < h: g[y][at + x] = INK if abs(x) == half else PAPER
     for i, l in enumerate(lines): text(g, l, 10, top + 9 + 12 * i, INK)
-    if windows: paste(g, paw(INK), 25, top + 32)
+    if windows:
+        paste(g, paw(INK), 25, top + 32)
+        x = 10 + width(lines[-1]) + 5
+        for i in range(4):                                                  # Windows' own ^, as big as it is on the taskbar
+            for dx in (0, 1): g[top + 38 - i][x + i + dx] = g[top + 38 - i][x + 7 - i - dx] = INK
     y = top + 9 + 12 * len(lines) + 3
     for x in range(10, w - 10): g[y - 3][x] = FOLD
     paste(g, tick_box(ticked), 10, y + 1); text(g, 'Open at login', 26, y + 3, INK)
