@@ -30,13 +30,15 @@ extension Garden {
         self.view = view
         window = NSWindow(contentRect: view.frame, styleMask: minimises ? [.titled, .closable, .miniaturizable] : [.titled, .closable], backing: .buffered, defer: false)
         super.init()
-        window.title = title; window.isReleasedWhenClosed = false; window.collectionBehavior = .moveToActiveSpace
+        window.title = title; window.isReleasedWhenClosed = false; window.collectionBehavior = minimises ? [.managed, .fullScreenNone] : .moveToActiveSpace   // the garden opens on the desktop, even from a full-screen app
         window.delegate = self; window.contentView = view
     }
     func place(_ c: CGPoint) { window.setFrameOrigin(NSPoint(x: c.x - window.frame.width / 2, y: c.y - window.frame.height / 2)) }
     func show() { window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
     func hide() { window.orderOut(nil) }
     func close() { window.delegate = nil; hide() }
+    /// You're on the desktop it's on (not a full-screen app, or another Space).
+    var here: Bool { window.isOnActiveSpace }
     var isVisible: Bool { window.isVisible }
     /// The picture's place on the screen, and the height of the title bar over it.
     var content: CGRect { window.convertToScreen(view.frame) }
