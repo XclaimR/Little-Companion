@@ -284,6 +284,15 @@ private func carryAbout(_ b: inout BirdBrain, _ toy: String, _ e: Environment) -
     #expect(!b.candidates(busy).contains { $0.act == .zoomies })   // three big windows over most of the screen: not now
 }
 
+@Test func noJoyFlightsBeforeItHasSeenYourDesktop() {
+    var b = BirdBrain(seed: 2, species: .bird)
+    b.s.objects = birdHome(maxX: 1400); b.s.x = 600; b.s.perch = "floor"
+    b.s.needs = Needs(hunger: 0, thirst: 0, tiredness: 0, boredom: 1); b.s.personality.energy = 1
+    var unknown = env([]); unknown.desktopUnknown = true
+    #expect(b.candidates(env([])).contains { $0.act == .zoomies })
+    #expect(!b.candidates(unknown).contains { $0.act == .zoomies })
+}
+
 @Test func preeningComesInBoutsAndOnlyCuriousBirdsStopToLookRound() {
     func looks(curiosity: Double) -> Int {
         var b = BirdBrain(seed: 6, species: .bird)

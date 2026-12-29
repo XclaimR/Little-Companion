@@ -15,8 +15,7 @@ extension World {
     func lizardEnvironment(cursor c: CGPoint, idle: Double) -> Environment {
         var e = birdEnvironment(cursor: c, idle: idle, hour: slow.hour)
         let typing = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < 4   // needs no permission
-        let full = e.windows.first.map { $0.box.w >= Double(screenW) - 1 && $0.box.h >= Double(screenH) - 1 } ?? false
-        e.busyHands = typing || full
+        e.busyHands = typing || fullScreenApp
         if brain.lizard?.s.surface == "glass" || brain.lizard?.s.route?.contains(where: { $0.surface == "glass" }) == true { windowsAt = 0 }   // on the glass: re-read the windows each tick
         return e
     }
