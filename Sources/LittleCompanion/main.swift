@@ -4,10 +4,20 @@ import ServiceManagement
 import PetCore
 
 let app = NSApplication.shared
+replaceRunningCopy()
 app.setActivationPolicy(.accessory) // menu bar only, no Dock icon
 let delegate = AppDelegate()
 app.delegate = delegate
 app.run()
+
+/// One pet at a time, and one writer of its save: a copy that's already open (the old version, when you update) saves and quits first.
+func replaceRunningCopy() {
+    guard let id = Bundle.main.bundleIdentifier, ProcessInfo.processInfo.environment["LC_SAVES"] == nil else { return }   // a test run can live beside your own
+    let others = NSRunningApplication.runningApplications(withBundleIdentifier: id).filter { $0.processIdentifier != getpid() }
+    for o in others { o.terminate() }
+    for _ in 0..<50 where others.contains(where: { kill($0.processIdentifier, 0) == 0 }) { usleep(100_000) }
+    if others.contains(where: { kill($0.processIdentifier, 0) == 0 }) { exit(0) }   // it won't go: leave it to it
+}
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var world: World?
