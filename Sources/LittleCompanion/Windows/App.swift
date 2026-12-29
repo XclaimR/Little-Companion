@@ -115,7 +115,7 @@ import WinSDK
         func submenu(_ to: HMENU, _ title: String, _ m: HMENU) { AppendMenuW(to, UINT(MF_POPUP), UINT_PTR(UInt(bitPattern: m)), title.wide) }
         let pets = app.yourPets, name = DogSprite.name   // nobody yet, while someone is still being chosen or on the way
         add(menu, world == nil || world?.guest == true ? appName : name, 0, on: false)
-        if Store.readOnly.contains(DogSprite.dog) { add(menu, "Saved by a newer version — not saving", 0, on: false) }
+        if Store.readOnly.contains(DogSprite.dog) { add(menu, "Can’t open this pet’s save — not saving", 0, on: false) }
         if !pets.isEmpty, Garden.art != nil { add(menu, "Rename \(name)…", 5) }
         if pets.count > 1, let list = CreatePopupMenu() {
             for (i, pet) in pets.enumerated() { add(list, pet.title, 100 + i, tick: pet.id == DogSprite.dog) }

@@ -176,7 +176,7 @@ public struct DogBrain: PetBrain {
         var spot = s.objects.filter { $0.kind.isSleepSpot }.max { pref($0) < pref($1) }
         if let o = spot, pref(o) < floorPref { spot = nil } // prefers the floor
         if let spot { s.x = spot.x }
-        s.carrying = nil
+        s.carrying = nil; s.attention = nil; s.attentionUntil = nil
         s.activity = Activity(act: .sleep, target: spot?.id, destX: nil, remaining: rand(20...90), started: s.time)
         chooseSleepPos()
     }

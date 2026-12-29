@@ -585,7 +585,15 @@ public struct BirdBrain: PetBrain {
         let perch = s.perch ?? "floor"
         guard let id = windowID(perch) else {
             s.y = perchY(perch, env) ?? env.floorY
-            if perch == "floor", s.activity.destX == nil { s.x = min(max(s.x, env.minX), env.maxX) }
+            if s.activity.destX == nil {   // after a screen change its tree may not be where it was
+                switch perch {
+                case "floor": s.x = min(max(s.x, env.minX), env.maxX)
+                case "swing": s.x = treeX + Tree.swing.dx
+                case "bell": s.x = treeX + Tree.bell.dx
+                case "house": s.x = treeX + peg.dx
+                default: if let r = perchRange(perch, env) { s.x = min(max(s.x, r.lowerBound), r.upperBound) }
+                }
+            }
             return true
         }
         guard let w = env.windows.first(where: { $0.id == id }) else { windowGone(closed: env.windowClosed, env); return false }
@@ -773,7 +781,7 @@ public struct BirdBrain: PetBrain {
     }
 
     mutating func birdResume() {
-        s.flight = nil; s.perch = "house"; s.perchDX = nil; s.y = nil
+        s.flight = nil; s.carrying = nil; s.perch = "house"; s.perchDX = nil; s.y = nil
         s.x = treeX + peg.dx
         s.activity = Activity(act: .kennel, target: "house", destX: nil, remaining: rand(20...90), started: s.time)
         s.activity.kennel = .inside

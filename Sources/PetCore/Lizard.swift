@@ -548,6 +548,7 @@ public struct LizardBrain: PetBrain {
         if s.emote != nil && s.time > s.emoteUntil { s.emote = nil }
         if s.name == "rumble", circ < 0.4, s.activity.act != .sleep, s.turnAt == nil, rand(0...1) < dt / 1800 { s.bubbleUntil = s.time + 2.5 }
         attentionTick(dt, env)
+        if !Self.flat(here), here != "hide", s.turnAt == nil { s.y = sideY(here, env) }   // the Dock or taskbar may have moved the floor
         guard s.time >= (s.freezeUntil ?? 0) || s.activity.act == .hunt else { return }   // frozen still
 
         if here == "glass", s.turn == nil, s.activity.phase != "off" || s.route == nil, !Self.glassOK(s.x, s.y ?? env.floorY, env) { offTheGlass(env) }   // a window moved under it, or you got busy
@@ -747,7 +748,7 @@ public struct LizardBrain: PetBrain {
     public mutating func resume(afterOffline secs: Double) {
         driftNeeds(secs)
         s.route = nil; s.turn = nil; s.turnAt = nil; s.prey = nil; s.dropX = nil; s.tailX = nil; s.tailAt = nil; s.freezeUntil = nil
-        s.cold = min(1, (s.cold ?? 0) + secs / (2.5 * 3600))
+        s.cold = min(1, max(0, s.cold ?? 0) + max(0, secs) / (2.5 * 3600))   // secs < 0: the clock was moved back
         let h = favouriteHide
         s.surface = "hide"; s.hide = h; s.x = hideX(h); s.y = nil; s.heading = nil
         s.activity = Activity(act: .sleep, target: h, destX: nil, remaining: rand(20...90), started: s.time)

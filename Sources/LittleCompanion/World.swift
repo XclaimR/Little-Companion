@@ -158,6 +158,11 @@ import PetCore
         }
         render()
         tick()
+        startDemo()
+    }
+
+    /// LC_DEMO=…: a scripted tour, for testing and recording.
+    private func startDemo() {
         if ProcessInfo.processInfo.environment["LC_DEMO"] == "zoomies" && DogSprite.isBird {   // LC_DEMO=zoomies: just a long joy flight
             Timer.scheduledTimer(withTimeInterval: 1, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.test(.zoomies) } }
         } else if ProcessInfo.processInfo.environment["LC_DEMO"] == "window" && DogSprite.isBird {   // LC_DEMO=window: off to a window top, to sit there
@@ -258,6 +263,7 @@ import PetCore
         spriteKey = ""; dogOrigin = CGPoint(x: -1, y: -1); dogTilt = 0
         lizardCache = [:]
         dogLayer.setAffineTransform(.identity)
+        dogLayer.zPosition = 1   // a lizard on the wall was behind everything
         dogLayer.bounds = CGRect(origin: .zero, size: DogSprite.size)
         if !sameKind {   // another species: rebuild the home's layers
             for l in Array(objectLayers.values) + Array(bedRims.values) + Array(catLayers.values) + [kennelFront, swingLayer, bellLayer, holeLayer, glowLayer, glintLayer, lanternLayer, preyLayer].compactMap({ $0 }) { l.removeFromSuperlayer() }
