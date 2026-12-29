@@ -286,3 +286,16 @@ private func biggestStep(_ b: inout LizardBrain, _ e: Environment, secs: Double)
         #expect(b.s.y == b.sideY(surface ?? "grass", moved))
     }
 }
+
+@Test func whenAWindowComesUnderItItStepsAsideAtOnce() {
+    let w = Win(id: 1, box: Box(x: 300, y: 100, w: 700, h: 600))
+    for seed in 1...20 as ClosedRange<UInt64> {
+        var b = LizardBrain(seed: seed)
+        b.s.objects = lizardHome(minX: 40, maxX: 1360); b.adoptLizard("duchess")
+        var e = env(); e.windows = [w]
+        b.debugStart(.idle, target: nil, env: e)
+        b.s.surface = "glass"; b.s.x = 920; b.s.y = 400; b.s.heading = 0; b.s.route = nil
+        for _ in 0..<30 { b.update(dt: 0.1, env: e) }
+        #expect(LizardBrain.cover(b.s.x, b.s.y ?? 0, e).share <= LizardBrain.glassShare, "seed \(seed): still at \(b.s.x), \(b.s.y ?? 0)")
+    }
+}

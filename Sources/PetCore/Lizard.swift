@@ -586,11 +586,11 @@ public struct LizardBrain: PetBrain {
         let y = s.y ?? env.floorY, again = s.activity.phase == "off"
         finish()
         s.activity = Activity(act: .wander, target: nil, destX: nil, remaining: 2, started: s.time); s.activity.phase = "off"
+        s.activity.running = !calm   // quickly, out of your way (under Reduce Motion at a crawl)
         if !again, !env.busyHands && !env.systemBusy, let dx = [40.0, -40, 80, -80, 140, -140].first(where: { ground(env).contains(s.x + $0) && Self.glassOK(s.x + $0, y, env) }) {
             s.route = [Leg("glass", s.x + dx, y)]; return
         }
         let x = clamp(s.x, ground(env))
-        s.activity.running = !calm   // quickly, out of your way (under Reduce Motion at a crawl)
         s.route = [Leg("glass", x, env.floorY - Self.surfaceGap), Leg("grass", x, env.floorY)]
     }
 
