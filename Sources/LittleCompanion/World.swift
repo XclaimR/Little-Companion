@@ -719,9 +719,9 @@ import PetCore
     func renderTag() {
         #if os(macOS)   // Windows gets the garden and the tags next
         let home = brain.objects.first { [.kennel, .tree, .oak, .catTree, .rock].contains($0.kind) }
+        CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
         guard let home, !tagLater, Store.friends[DogSprite.dog] != nil, let art = Garden.art else { tagLayer?.isHidden = true; return }
         let l = tagLayer ?? { let l = CALayer(); l.anchorPoint = .zero; l.magnificationFilter = .nearest; panel.contentView!.layer!.addSublayer(l); tagLayer = l; return l }()
-        CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
         let kind = DogSprite.isLizard ? "lizRock" : home.kind.rawValue, size = ObjectSprite.image(id: home.id, kind: kind).1, species = DogSprite.species
         if tagSpecies != species, let p = art.picture("hang-" + species) { tagSpecies = species; l.contents = Garden.image(p); l.bounds = CGRect(x: 0, y: 0, width: Double(p.w) * 1.5, height: Double(p.h) * 1.5) }
         let at = art.data.hang[species]!, sink = home.kind == .kennel ? DogSprite.footRows * DogSprite.pointsPerPixel : 0
