@@ -264,10 +264,10 @@ private func biggestStep(_ b: inout LizardBrain, _ e: Environment, secs: Double)
 }
 
 @Test func whenTheDockMovesItStaysOnTheGrassRockOrBranch() {
-    for (surface, x) in [(nil, 700.0), ("rock", nil), ("branch", nil)] as [(String?, Double?)] {
+    for (surface, x) in [(nil, 700.0), ("rock", nil), ("branch", nil), ("ceiling", 700)] as [(String?, Double?)] {
         var b = lizard()
         b.s.surface = surface
-        b.s.x = x ?? (surface == "rock" ? b.rockRange : b.branchRange).lowerBound + 5
+        b.s.x = x ?? (surface == "rock" ? b.rockX - 19 : b.branchRange.lowerBound + 5)
         b.s.y = b.sideY(surface ?? "grass", env())
         var moved = env(); moved.floorY = 780
         b.update(dt: 0.1, env: moved)
