@@ -32,14 +32,13 @@ private func run(_ b: inout LizardBrain, _ e: Environment, secs: Double, dt: Dou
 func aLizardsDayHoldsInvariants(seed: UInt64) {
     let name = ["zest", "rumble", "gremlin", "disco", "duchess"][Int(seed - 1)]
     let r = simulateLizard(seed: seed, name: name, hours: 24)
-    #expect(r.failures.isEmpty, "\(name): \(r.failures.prefix(5))")   // includes the glass rules, day/night sleep, wall↔glass only via the grass
+    #expect(r.failures.isEmpty, "\(name): \(r.failures.prefix(5))")   // includes the glass rules, day/night sleep, wall↔glass only via the grass, never a jump
     #expect(r.windowVisits > 0 && r.flights > 0)
 }
 
-@Test func underReduceMotionItNeverDropsOrDashes() {
+@Test func underReduceMotionItNeverDashes() {
     let r = simulateLizard(seed: 6, name: "disco", hours: 24, reduceMotion: true)
     #expect(r.failures.isEmpty, "\(r.failures.prefix(5))")
-    #expect(r.falls == 0)
 }
 
 @Test func wallAndGlassMeetOnlyThroughTheGrass() {
@@ -72,19 +71,52 @@ func aLizardsDayHoldsInvariants(seed: UInt64) {
     b.s.surface = "glass"; b.s.x = 1300; b.s.y = 500; b.s.heading = 0
     let moved = Win(id: 1, box: Box(x: 1100, y: 120, w: 700, h: 600))   // you dragged your editor under it
     run(&b, env([moved]), secs: 10, until: { $0.s.surface == nil })
-    #expect(b.s.surface == nil)                       // off the glass (a step aside wasn't enough: it dropped)
+    #expect(b.s.surface == nil)                       // off the glass (a step aside wasn't enough: it ran down)
     var c = lizard()
     c.s.surface = "glass"; c.s.x = 1300; c.s.y = 500; c.s.heading = 0
     run(&c, env(busy: true), secs: 10, until: { $0.s.surface == nil })
     #expect(c.s.surface == nil)
 }
 
-@Test func underReduceMotionItClimbsDownTheGlassInsteadOfDropping() {
+/// The furthest the middle of its body moves in one tick, all the way to where it's going.
+private func biggestStep(_ b: inout LizardBrain, _ e: Environment, secs: Double) -> Double {
+    func mid(_ p: Pose) -> (Double, Double) { (p.x, (p.y ?? e.floorY) + (p.liz!.view != "side" ? 0 : p.hang ? 14 : -14)) }
+    var last = mid(b.pose), most = 0.0
+    run(&b, e, secs: secs, dt: 0.05, until: { let m = mid($0.pose); most = max(most, hypot(m.0 - last.0, m.1 - last.1)); last = m; return $0.s.route == nil && $0.s.turn == nil })
+    return most
+}
+
+@Test(arguments: [false, true]) func itClimbsEverywhereAndNeverJumps(calm: Bool) {
+    let e = env(calm: calm)
+    for (act, target) in [(Act.bask, "rock"), (.climb, "branch"), (.climb, "ceiling"), (.climb, "wall"), (.bask, "rock"), (.climb, "ceiling"), (.climb, "branch"), (.climb, "ceiling"), (.climb, "glass"), (.bask, "rock")] {
+        var b = lizard()
+        b.s.cold = 0
+        for step in [("rock", "rock"), (target, target)] {   // from the rock, there
+            b.debugStart(step.0 == "rock" ? .bask : act, target: step.1, env: e)
+            let most = biggestStep(&b, e, secs: 400)
+            #expect(b.s.route == nil && b.here == step.0, "to the \(step.0)")
+            #expect(most < 20, "jumped \(most) pt on the way to the \(step.0)")
+        }
+        b.debugStart(.wander, target: nil, env: e)           // and down again
+        #expect(biggestStep(&b, e, secs: 400) < 20)
+        #expect(b.here == "grass")
+    }
+    var g = lizard()                                         // off the glass, when you get busy: it runs down
+    g.s.surface = "glass"; g.s.x = 1300; g.s.y = 500; g.s.heading = 0
+    let busy = env(calm: calm, busy: true)
+    g.update(dt: 0.05, env: busy)
+    #expect(biggestStep(&g, busy, secs: 60) < 20 && g.here == "grass")
+}
+
+@Test func itHangsFromTheTopOfTheScreenWhereYouCanSeeIt() {
     var b = lizard()
-    b.s.surface = "glass"; b.s.x = 1300; b.s.y = 500; b.s.heading = 0
-    var dropped = false
-    run(&b, env(calm: true, busy: true), secs: 60, until: { dropped = dropped || $0.s.turn == "drop"; return $0.s.surface == nil })
-    #expect(b.s.surface == nil && !dropped)
+    b.debugStart(.climb, target: "ceiling", env: env([editor]))
+    #expect(b.s.route?.map(\.surface) == ["grass", "wall", "wall", "ceiling"])   // up the wallpaper, and over
+    run(&b, env([editor]), secs: 400, until: { $0.s.route == nil })
+    #expect(b.s.surface == "ceiling" && b.s.y == 25 && b.pose.hang && !b.pose.glass && b.pose.liz?.view == "side")
+    let wide = Win(id: 3, box: Box(x: 0, y: 25, w: 900, h: 700))
+    for _ in 0..<50 { if let x = b.ceilingSpot(env([wide])) { #expect(x >= 930) } }   // not behind a window
+    #expect(b.ceilingSpot(env([Win(id: 3, box: Box(x: 0, y: 25, w: 1440, h: 700))])) == nil)
 }
 
 @Test func noFixedBedAFavouriteSleepingSpotForms() {

@@ -254,8 +254,8 @@ public final class Journey {
             let edge = s.y + 192; go(here.0 + dir * 32, edge - 1, m.frames, m.each, m.speed)
             for (i, d) in [14.0, 24, 34, 41].enumerated() { here.1 = edge + d; legs.append(Leg(secs: 0.28, frames: ["over\(i + 1)"], to: here, turned: true)) }
             if s.floor > here.1 { go(here.0, s.floor, ["21", "22", "23", "24"], m.each, m.speed, turned: true); legs.append(Leg(secs: 0.2, frames: ["26"], to: here, turned: true)) }
-            here.1 = s.floor; go(s.home - dir * 54, s.floor, m.frames, m.each, m.speed); stay(["0"], 0.25)
-            hop(s.home - dir * 18, s.floor - 21, ["1", "3"], over: 4); go(s.home, s.floor - 21, m.frames, m.each, m.speed)
+            here.1 = s.floor; go(s.home - dir * 37, s.floor, m.frames, m.each, m.speed)
+            go(s.home - dir * 16, s.floor - 21, m.frames, m.each, m.speed * 0.7); go(s.home, s.floor - 21, m.frames, m.each, m.speed)
         }
         end = Self.landing(p.info.species, s); step(0, still: still)
     }
@@ -267,7 +267,8 @@ public final class Journey {
         if !pet.turns {
             leg(here, [pet.takeoff], 0.25); let to = (out, y - 60 - abs(out - x) * 0.25); end = to; leg(to, m.frames, hypot(to.0 - x, to.1 - y) / 130)
         } else {
-            leg(here, ["0"], 0.3)
+            let high = pet.info.species == "lizard" && floor - y > 30   // on the wall, the glass or the ceiling
+            leg(here, [high ? "21" : "0"], 0.3, turned: high)
             if floor - y > 6 {
                 if pet.info.species == "lizard" { leg((x, floor), ["21", "22", "23", "24"], (floor - y) / 70, turned: true) }
                 else { let v = sqrt(2 * Self.g * 6); leg((x + dir * 20, floor), pet.info.species == "cat" ? ["18", "19"] : ["72", "73"], (v + sqrt(v * v + 2 * Self.g * (floor - y))) / Self.g, up: v) }

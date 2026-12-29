@@ -345,7 +345,7 @@ public func simulateCat(seed: UInt64, name: String = "miso", hours: Double = 24,
 
 /// One lizard's day: its rock, hides and branch at the left; an editor in front and a browser behind it, a typing spell,
 /// the editor dragged once an hour, a few clicks and a cursor that wanders.
-/// Checks "leave it alone and nothing goes wrong", the glass rules, and that wall and glass only meet through the grass.
+/// Checks "leave it alone and nothing goes wrong", the glass rules, and that wall and glass only meet through the grass, and that it never jumps.
 public func simulateLizard(seed: UInt64, name: String = "zest", hours: Double = 24, dt: Double = 0.2, reduceMotion: Bool = false) -> SimReport {
     let width = 1440.0, topY = 25.0, floorY = 830.0
     var brain = LizardBrain(seed: seed)
@@ -357,7 +357,7 @@ public func simulateLizard(seed: UInt64, name: String = "zest", hours: Double = 
     let startHour = 8.0
     var idle = 0.0, cursor: (Double, Double)? = nil, nextCursorChange = 0.0
     var lastStarted = -1.0, lastActivity = brain.s.activity, nextTimeline = 0.0
-    var badGlass = 0.0, lastSurface = "grass", stuckSince = 0.0, stuckStarted = -1.0
+    var badGlass = 0.0, lastSurface = "grass", stuckSince = 0.0, stuckStarted = -1.0, lastMid: (Double, Double)?
     var sleepDay = 0.0, sleepNight = 0.0
     let trace = ProcessInfo.processInfo.environment["LIZ_TRACE"].flatMap(Double.init)   // debugging: print the half minute around this time
     var t = 0.0
@@ -400,9 +400,14 @@ public func simulateLizard(seed: UInt64, name: String = "zest", hours: Double = 
             if Set([lastSurface, surface]) == ["wall", "glass"] || (surface == "glass" && lastSurface == "branch") { r.failures.append("\(lastSurface) → \(surface) without the grass at t=\(Int(t))s") }
             if surface == "glass" { r.windowVisits += 1; if typing { r.failures.append("onto the glass while you type at t=\(Int(t))s") } }
             if surface == "wall" || surface == "branch" { r.flights += 1 }
+            if surface == "ceiling" { r.rides += 1 }
+            if (surface == "ceiling" && lastSurface != "wall") || (lastSurface == "ceiling" && surface != "wall") { r.failures.append("\(lastSurface) → \(surface) without the wall at t=\(Int(t))s") }
             lastSurface = surface
         }
-        if s.turn == "drop" && s.time - (s.turnAt ?? 0) < dt * 1.5 { r.falls += 1; if reduceMotion { r.failures.append("dropped off the glass under Reduce Motion at t=\(Int(t))s") } }
+        let p = brain.pose   // it never jumps or falls: its middle moves no further than a dash, or a turn from one surface to the next
+        let flat = p.liz.map { $0.view != "side" } ?? false, mid = (p.x, (p.y ?? floorY) + (flat ? 0 : p.hang ? 14 : -14))
+        if !p.hidden, let m = lastMid, hypot(mid.0 - m.0, mid.1 - m.1) > (s.activity.running == true ? 120 : 80) * dt + 12 { r.failures.append("jumped \(Int(hypot(mid.0 - m.0, mid.1 - m.1))) pt (\(s.turn ?? s.activity.act.rawValue) on \(surface)) at t=\(Int(t))s") }
+        lastMid = p.hidden ? nil : mid
         if s.activity.running == true && s.route != nil && reduceMotion { r.failures.append("dashed under Reduce Motion at t=\(Int(t))s") }
         if surface == "glass" && s.turnAt == nil, let y = s.y {
             let c = LizardBrain.cover(s.x, y, env)
