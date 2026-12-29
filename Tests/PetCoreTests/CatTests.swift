@@ -254,3 +254,14 @@ func aCatsDayHoldsInvariants(seed: UInt64) {
     b.poke(env: env([low]))
     #expect(b.s.carrying == nil && b.s.toss?.id == "crinkle" && (b.s.toss?.y0 ?? 830) < 830)
 }
+
+@Test func aHuntIsAsMuchFunHoweverOftenTheScreenUpdates() {
+    let left = [0.2, 0.05].map { dt in
+        var b = cat("inky")
+        b.debugStart(.hunt, target: nil, env: env())
+        b.s.needs.boredom = 0.9
+        for _ in 0..<Int((4 / dt).rounded()) { b.update(dt: dt, env: env()) }
+        return b.s.needs.boredom
+    }
+    #expect(abs(left[0] - left[1]) < 0.02, "\(left)")
+}

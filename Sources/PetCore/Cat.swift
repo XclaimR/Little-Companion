@@ -596,7 +596,7 @@ public struct CatBrain: PetBrain {
                     a.phase = "watch"; a.remaining = 2.5
                 }
             }
-        case .hunt: huntTick(&a, env)
+        case .hunt: huntTick(&a, dt, env)
         case .stalk: stalkTick(&a, env)
         case .groom, .knead, .sit, .idle, .snub: break
         default: break
@@ -605,11 +605,11 @@ public struct CatBrain: PetBrain {
     }
 
     /// Butterfly: watches it, then swats and leaps at it. Mostly misses; sometimes catches it, cups it, peeks, and it flutters off unharmed.
-    mutating func huntTick(_ a: inout Activity, _ env: Environment) {
+    mutating func huntTick(_ a: inout Activity, _ dt: Double, _ env: Environment) {
         guard var p = s.prey else { a.remaining = 0; return }
         defer { s.prey = p }
         let t = s.time - (s.huntAt ?? s.time)
-        s.needs.boredom -= 0.2 / 40; s.needs.clamp()
+        s.needs.boredom -= dt / 40; s.needs.clamp()
         switch a.phase {
         case "cup"?: if t > 2.6 { a.phase = "peek"; s.huntAt = s.time }
         case "peek"?: if t > 1.4 { p.caught = false; p.nextTurn = -1; p.vx = s.facing * 30; a.phase = "watch"; s.huntAt = s.time; a.remaining = 2.5 }
@@ -724,7 +724,7 @@ public struct CatBrain: PetBrain {
             else { s.x += d > 0 ? step : -step; s.facing = d > 0 ? 1 : -1 }
             if let id = windowID(s.perch), let w = env.windows.first(where: { $0.id == id }) { s.perchDX = s.x - w.box.x }
             if [.zoomies, .stalk, .play, .hunt].contains(a.act) { a.remaining -= dt }
-            if a.act == .stalk || a.act == .hunt { if a.act == .stalk { stalkTick(&a, env) } else { huntTick(&a, env) } }
+            if a.act == .stalk || a.act == .hunt { if a.act == .stalk { stalkTick(&a, env) } else { huntTick(&a, dt, env) } }
         } else if let r = s.route, !r.isEmpty {   // still on its way (a leap was put off): carry on
             catStep(&a, env)
         } else {

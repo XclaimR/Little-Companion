@@ -94,6 +94,34 @@ private let env = Environment(minX: 40, maxX: 1360, hour: 11, userIdle: 0, curso
     #expect(objs.allSatisfy { $0.x >= 40 && $0.x <= 1360 })
 }
 
+/// Quit in the middle of anything (a cursor followed, a toy carried), with the clock moved back an hour: it comes back whole and lives on.
+@Test(arguments: [Species.dog, .bird, .owl, .cat, .lizard]) func aRestartMidActionLeavesNothingStuck(species: Species) {
+    var e = env; e.floorY = 830; e.topY = 25; e.cursorY = 800
+    var p = Pet(seed: 7, species: species)
+    switch species {
+    case .dog: p.objects = defaultObjects(width: 1400)
+    case .bird: p.objects = birdHome(maxX: 1360)
+    case .owl: p.objects = owlHome(maxX: 1360)
+    case .cat: p.objects = catHome(minX: 40, maxX: 1360); p.withCat { $0.adoptCat("miso") }
+    case .lizard: p.objects = lizardHome(minX: 40, maxX: 1360); p.withLizard { $0.adoptLizard("zest") }
+    }
+    if species == .owl { p.debugStart(.carry, target: "mouse", env: e) }   // it seldom does by itself
+    var carried = false, followed = false
+    for i in 0..<(12 * 3600) {
+        e.cursorX = 700 + 500 * sin(Double(i) / 9)
+        p.update(dt: 1, env: e)
+        let carrying = p.pose.carrying != nil, following = p.dog?.s.attention == .follow
+        guard i % 600 == 0 || (carrying && !carried) || (following && !followed) else { continue }
+        carried = carried || carrying; followed = followed || following
+        var back = p
+        back.resume(afterOffline: -3600)
+        #expect(back.pose.carrying == nil && back.dog?.s.attention == nil && (back.lizard?.s.cold ?? 0) >= 0)
+        if (back.lizard?.s.cold ?? 0) >= 0 { for _ in 0..<120 { back.update(dt: 1, env: e) } }   // below 0 it would crash here
+    }
+    #expect(carried || species == .lizard, "never carried anything: this checked nothing")
+    #expect(followed || species != .dog, "never followed the cursor: this checked nothing")
+}
+
 /// One at a time: they both move the saves folder.
 @Suite(.serialized) struct SavesFolder {
     /// A save this build can't use is never written over: an unreadable one is moved aside, a newer one is left alone.
@@ -116,6 +144,12 @@ private let env = Environment(minX: 40, maxX: 1360, hour: 11, userIdle: 0, curso
         #expect(Store.load("mochi") == nil)
         Store.save(state, dog: "mochi")
         #expect(try Data(contentsOf: Store.url("mochi")) == newer)
+
+        // There but can't be opened just now (a folder stands in for a locked file): not written over, until it opens again.
+        try fm.createDirectory(at: Store.url("ollie"), withIntermediateDirectories: false)
+        #expect(Store.load("ollie") == nil && Store.readOnly.contains("ollie"))
+        try fm.removeItem(at: Store.url("ollie"))
+        #expect(Store.load("ollie") == nil && !Store.readOnly.contains("ollie"))
 
         Store.save(state, dog: "pip")
         #expect(Store.load("pip")?.state == state)

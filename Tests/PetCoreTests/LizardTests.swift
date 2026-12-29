@@ -230,3 +230,15 @@ func aLizardsDayHoldsInvariants(seed: UInt64) {
     lastX = calm.s.x
     for _ in 0..<50 { calm.update(dt: 0.1, env: env(calm: true)); #expect(abs(calm.s.x - lastX) > 0.01); lastX = calm.s.x }   // Reduce Motion: a slow, steady crawl
 }
+
+@Test func whenTheDockMovesItStaysOnTheGrassRockOrBranch() {
+    for (surface, x) in [(nil, 700.0), ("rock", nil), ("branch", nil)] as [(String?, Double?)] {
+        var b = lizard()
+        b.s.surface = surface
+        b.s.x = x ?? (surface == "rock" ? b.rockRange : b.branchRange).lowerBound + 5
+        b.s.y = b.sideY(surface ?? "grass", env())
+        var moved = env(); moved.floorY = 780
+        b.update(dt: 0.1, env: moved)
+        #expect(b.s.y == b.sideY(surface ?? "grass", moved))
+    }
+}

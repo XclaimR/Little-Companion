@@ -14,7 +14,7 @@ public enum Store {
     /// Each dog keeps its own life; Ollie keeps the original file so older saves carry on.
     static func url(_ dog: String) -> URL { dir.appendingPathComponent(dog == "ollie" ? "state.json" : "state-\(dog).json") }
 
-    /// Dogs whose save must not be written this run (saved by a newer build, or unreadable and couldn't be moved aside).
+    /// Dogs whose save must not be written this run (saved by a newer build, couldn't be opened, or unreadable and couldn't be moved aside).
     nonisolated(unsafe) public static var readOnly: Set<String> = []
 
     /// A dog's save (most callers and the tests).
@@ -23,7 +23,11 @@ public enum Store {
     /// A pet's save, read as its species' state (each species' file has the layout its state type writes).
     public static func load<S: Codable & Sendable>(_ dog: String, as: S.Type) -> Saved<S>? {
         let url = url(dog)
-        guard let data = try? Data(contentsOf: url) else { return nil }
+        readOnly.remove(dog)
+        guard let data = try? Data(contentsOf: url) else {
+            if FileManager.default.fileExists(atPath: url.path) { readOnly.insert(dog); NSLog("LittleCompanion: could not open \(dog)'s save; leaving it untouched") }
+            return nil
+        }
         if let v = (try? JSONDecoder().decode(Peek.self, from: data))?.state.version, v > DogState.currentVersion {
             NSLog("LittleCompanion: \(dog)'s save is from a newer version (\(v)); leaving it untouched")
             readOnly.insert(dog)

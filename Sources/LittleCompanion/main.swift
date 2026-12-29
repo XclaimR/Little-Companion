@@ -19,7 +19,7 @@ app.run()
     let petsItem = NSMenuItem(title: "Your pets", action: nil, keyEquivalent: "")
     var loginItem: NSMenuItem?
     let hideItem = NSMenuItem(title: "Hide for an hour", action: #selector(toggleHide), keyEquivalent: "")
-    let readOnlyNote = NSMenuItem(title: "Saved by a newer version — not saving", action: nil, keyEquivalent: "")
+    let readOnlyNote = NSMenuItem(title: "Can’t open this pet’s save — not saving", action: nil, keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ note: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)

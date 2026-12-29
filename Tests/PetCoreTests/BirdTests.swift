@@ -324,3 +324,19 @@ private func carryAbout(_ b: inout BirdBrain, _ toy: String, _ e: Environment) -
     }
     #expect(shows > 10 && shows < 35, "\(shows) of 60")   // about one time in three, not every time
 }
+
+/// Another screen: the app scales the bird's place, but its tree stays at the right-hand end.
+@Test func onAnotherScreenItStaysOnItsBranchSwingAndBell() {
+    for (from, to) in [(1400.0, 1880.0), (1880, 1400)] { for perch in ["b0", "b1", "b2", "swing", "bell"] {
+        func place(_ b: BirdBrain, _ e: Environment) -> ClosedRange<Double> {
+            b.perchRange(perch, e) ?? { let x = b.treeX + (perch == "swing" ? Tree.swing.dx : Tree.bell.dx); return x - 0.01...x + 0.01 }()
+        }
+        var e = env([]); e.maxX = from
+        var b = perchedBird()
+        b.s.objects = birdHome(maxX: from)
+        b.s.perch = perch; b.s.perchDX = nil; b.s.x = place(b, e).lowerBound; b.s.y = b.perchY(perch, e)
+        b.s.x *= to / from; b.s.objects = birdHome(maxX: to); e.maxX = to
+        b.update(dt: 0.1, env: e)
+        #expect(b.s.perch != perch || place(b, e).contains(b.s.x), "\(perch) at \(b.s.x)")
+    } }
+}
