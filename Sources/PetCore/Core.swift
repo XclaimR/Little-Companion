@@ -60,6 +60,8 @@ struct Candidate { var act: Act; var target: String?; var score: Double }
 public enum Brain {
     /// Seconds without input after which the user counts as away (sleep is likelier; coming back is a welcome).
     public static let awayAfter = 600.0
+    /// A new pet stays up for its first five minutes.
+    static let newFor = 300.0
     static let jumpCrouch = 0.14, jumpLand = 0.12
     static let ballFriction = 140.0   // points/s² a rolling ball slows by
 
@@ -139,7 +141,8 @@ extension PetBrain {
 
     mutating func decide(_ env: Environment) {
         if preDecide(env) { return }
-        let c = candidates(env)
+        var c = candidates(env)
+        if s.time < Brain.newFor, c.contains(where: { $0.act != .sleep }) { c.removeAll { $0.act == .sleep } }   // just adopted: up, so you see it
         lastScores = c.sorted { $0.score > $1.score }.prefix(6).map { "\($0.act.rawValue)\($0.target.map { ":" + $0 } ?? "") \(String(format: "%.2f", $0.score))" }
         let pick: Candidate
         if rand(0...1) < 0.03 {

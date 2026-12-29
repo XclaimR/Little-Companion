@@ -56,7 +56,8 @@ After it lands, a small note beside the real 🐾: "Change, hide or say goodbye 
 
 ## Afterwards
 - The 🐾 menu uses your name for the pet. **Rename…** opens just the tag.
-- Every pet you've never had comes through the garden, so it always gets its choosing, naming and way home. Going back to a pet you've had before: suggested, not agreed yet, is a short **Your pets** list in the 🐾 menu, by the names you gave them.
+- **Your pets** in the 🐾 menu, by the names you gave them, goes back to a pet you've had before (agreed 29 December 2026). It shows once you've had two.
+- Adopting another brings the ones you've never had first, and never the one on your desktop. The pet you have stays until you press **Bring them home**; Skip or Esc changes nothing.
 
 ## Not in it
 - No "play with it" practice: the cursor doesn't control our pets.
@@ -68,6 +69,6 @@ After it lands, a small note beside the real 🐾: "Change, hide or say goodbye 
 
 ## Order of work
 1. **Art first**, in Pixelwright: the garden by day and dusk, the tag, the ways out. The art critic reviews it, it's fixed, then Nishanth approves it. **Done: approved on 28 December 2026**, stills and waiting loops. What there is and which frames are reused: `tools/art/README.md`, Onboarding.
-2. Mac.
-3. Windows (the window and the name box are built separately there).
+2. Mac. **Built on 29 December 2026.** What happens in the garden is `Sources/PetCore/Garden.swift` (shared with Windows, tested); the Mac's windows are `Sources/LittleCompanion/Garden.swift`.
+3. Windows (the window and the name box are built separately there). Until then Windows keeps **Change pet** and starts with Ollie.
 4. Nishanth tries it, then merge and release as v0.5.0.

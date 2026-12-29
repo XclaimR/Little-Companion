@@ -4,6 +4,8 @@ import AppKit
 /// Full-screen transparent panel that sits just above the desktop icons and below every normal window.
 /// Non-activating, so clicking the dog never takes focus from the app you're working in.
 final class DesktopPanel: NSPanel {
+    /// Just above the desktop icons.
+    static let desktop = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
     init(frame: NSRect, onTop: Bool) {
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isOpaque = false
@@ -13,7 +15,8 @@ final class DesktopPanel: NSPanel {
         isReleasedWhenClosed = false
         becomesKeyOnlyIfNeeded = true
         ignoresMouseEvents = true
-        level = onTop ? .floating : NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+        level = onTop ? .floating : Self.desktop
+        animationBehavior = .none   // its home fades in, it doesn't zoom in like a window
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         if onTop { collectionBehavior.insert(.fullScreenAuxiliary) }   // LC_TOP (testing, recordings): visible over full-screen apps too
     }

@@ -91,6 +91,7 @@ func aLizardsDayHoldsInvariants(seed: UInt64) {
     var b = lizard("rumble")
     for k in [Kind.rock, .cork, .log, .bromeliad, .edgeBranch] { b.s.innate[k] = -0.3 }
     b.s.innate[.cork] = 0.8
+    b.s.time = 60 * 86400
     for i in 0..<60 {   // two months of daytime naps, wherever it fancied
         let spot = b.sleepSpots[i % 5]
         b.s.activity = Activity(act: .sleep, target: spot, destX: nil, remaining: 0, started: b.s.time)

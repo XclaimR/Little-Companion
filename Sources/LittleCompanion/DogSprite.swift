@@ -86,7 +86,12 @@ enum DogSprite {
     static var isLizard: Bool { lizards.contains { $0.0 == dog } }
     static var isOwl: Bool { owls.contains { $0.0 == dog } }
     static var isBird: Bool { isOwl || birds.contains { $0.0 == dog } }   // owls are drawn and moved like birds
-    static var name: String { groups.flatMap(\.1).first { $0.0 == dog }?.1 ?? "Little Companion" }
+    /// The current pet's species, as the garden calls it.
+    static var species: String { isLizard ? "lizard" : isCat ? "cat" : isOwl ? "owl" : isBird ? "bird" : "dog" }
+    static func usualName(_ pet: String) -> String { groups.flatMap(\.1).first { $0.0 == pet }?.1 ?? "Little Companion" }
+    /// What you call a pet: the name you gave it, or its usual one.
+    static func name(of pet: String) -> String { Store.friends[pet]?.name ?? usualName(pet) }
+    static var name: String { name(of: dog) }
     nonisolated(unsafe) static var dog = "ollie" { didSet { if dog != oldValue { cache = [:]; loaded = nil } } }
     nonisolated(unsafe) private static var loaded: CGImage?
     private static var sheet: CGImage {

@@ -22,7 +22,7 @@ A cosy, non-intrusive dog that lives on your desktop. It should feel like living
 ## Windows
 1. **Desktop layer** — transparent full-screen window above desktop icons, below normal windows. Main display only, all Spaces, not over full-screen apps. Windows occlude the dog like icons. Only dog/kennel/toy clicks are caught; everything else passes through.
 2. **House popup** — ~480×320, opens above the kennel on click; closes on Esc / click-outside / kennel click.
-3. **Menu bar icon only**, no Dock icon. As built: the dog's name · Change pet ▸ Dogs ▸ (Ollie, Biscuit, Mochi, Bean, Pepper) / Birds ▸ (Mango, Pearl, Kiwi, Sunny) · Hide for an hour · Open at login (installed app) · Quit. Planned: Open house · Call dog home (a suggestion).
+3. **Menu bar icon only**, no Dock icon. As built: the dog's name · Rename… · Your pets ▸ (the ones you've had) · Adopt a new pet… (the garden, `docs/onboarding-design.md`; Windows still has Change pet) · Hide for an hour · Open at login (installed app) · Quit. Planned: Open house · Call dog home (a suggestion).
 
 ## Desktop world
 - Side-on with gravity. Platforms: floor (above Dock), window title-bar tops, desktop icons (via read-only Finder AppleScript, asked once; skipped if denied). Brief screen-edge climbs.
@@ -123,7 +123,7 @@ swift build -c release && .build/release/LittleCompanion   # the app
 swift run -c release simrun 4 24 1                          # 4 dogs × 24 h, seeds 1–4
 swift test                                                  # engine tests
 ```
-Env: `LC_HOUR=23` pin the clock to an hour (night for an owl, the lantern) · `LC_DEBUG=1` debug overlay, ledges and a **Test** section in the 🐾 menu · `LC_TOP=1` draw above all windows · `LC_SPEED=4` run life 4× faster · `LC_BUSY=1` pretend the Mac is busy · `LC_DEMO=1` scripted tour (ball, plush, sit, kennel, zoomies). Delete `state.json` to adopt a new dog.
+Env: `LC_HOUR=23` pin the clock to an hour (night for an owl, the lantern) · `LC_DEBUG=1` debug overlay, ledges and a **Test** section in the 🐾 menu · `LC_TOP=1` draw above all windows · `LC_SPEED=4` run life 4× faster · `LC_BUSY=1` pretend the Mac is busy · `LC_DEMO=1` scripted tour (ball, plush, sit, kennel, zoomies). `LC_SAVES=<folder>` keep the saves, names and chosen pet in that folder instead of your own (an empty one is a first launch) · `LC_GARDEN=moth:Luna` the garden plays itself with that pet and name (Mac). Delete `state.json` to adopt a new dog.
 
 ## Roadmap
 1. ~~Spike~~ — done; Swift chosen (see results above).
