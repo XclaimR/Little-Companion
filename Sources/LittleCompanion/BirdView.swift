@@ -21,8 +21,14 @@ extension World {
         if now - windowsAt >= (onWindow ? 1.0 / 15 : 1) {
             windowsAt = now
             let screen = CGRect(origin: .zero, size: screenFrame.size)   // CG window bounds are relative to the menu-bar screen, where it lives
-            windows = otherWindows().filter { screen.intersects($0.rect) }
-                .map { Win(id: $0.id, box: Box(x: $0.rect.minX, y: $0.rect.minY, w: $0.rect.width, h: $0.rect.height)) }
+            let fresh = otherWindows().filter { screen.intersects($0.rect) }
+            // A full-screen app (a window over the whole screen, Dock area too) is on its own Space, where the bird isn't:
+            // it keeps its picture of your desktop's windows as they were, so nothing it's doing there is disturbed.
+            fullScreenApp = fresh.contains { $0.rect.width >= screenW - 1 && $0.rect.maxY >= screenH - 1 }
+            if !fullScreenApp {
+                windows = fresh.map { Win(id: $0.id, box: Box(x: $0.rect.minX, y: $0.rect.minY, w: $0.rect.width, h: $0.rect.height)) }
+                desktopSeen = true
+            }
         }
         var e = Environment(minX: Double(minX), maxX: Double(maxX), hour: hour, userIdle: idle, cursorX: nil,
                             systemBusy: slow.busy, reduceMotion: slow.calm)
@@ -30,6 +36,7 @@ extension World {
         e.floorY = Double(floorY)
         e.topY = NSScreen.screens.first.map { Double($0.frame.maxY - $0.visibleFrame.maxY) } ?? 25
         e.windows = windows
+        e.desktopUnknown = !desktopSeen
         if let p = s.perch, p.hasPrefix("w:"), let id = Int(p.dropFirst(2)), !windows.contains(where: { $0.id == id }) {
             e.windowClosed = !windowExists(id)   // gone for good, or just minimised / on another Space
         }
@@ -314,7 +321,17 @@ extension World {
 
     // MARK: - Debug menu
 
-    func testFlyToWindow() { let e = environment(); brain.withBird { $0.debugFlyToWindow(env: e) }; render() }
+    func testFlyToWindow() {
+        let e = environment()
+        if log { print("fly to a window: \(e.windows.count) windows, \(perchableWindows(e).count) to perch on"); fflush(stdout) }
+        brain.withBird { $0.debugFlyToWindow(env: e) }; render()
+    }
+    /// LC_DEMO=window: off to a window top as soon as it has seen your desktop (it ignores full-screen apps); tries for 2 minutes.
+    func flyToWindowWhenSeen(_ tries: Int = 0) {
+        testFlyToWindow()
+        guard brain.flight == nil, tries < 60 else { return }
+        Timer.scheduledTimer(withTimeInterval: 2, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.flyToWindowWhenSeen(tries + 1) } }
+    }
     func testWindowClosed() { let e = environment(); brain.withBird { $0.debugWindowClosed(env: e) }; brain.withCat { $0.debugWindowClosed(env: e) }; render() }
     func testHunt() { brain.withBird { $0.s.needs.hunger = max($0.s.needs.hunger, 0.6) }; test(.hunt, nil) }   // a rustle in the floor: it eats
 }
