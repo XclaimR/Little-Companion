@@ -323,18 +323,19 @@ public struct LizardBrain: PetBrain {
             changeSurface(to: leg, env); return true
         }
         var speed = (a.running == true && !calm ? Self.dashSpeed : Self.flat(here) ? Self.crawlSpeed : Self.walkSpeed) * (a.running == true ? 1 : sluggish)
-        // Lizards get about in bursts: a quick dash of a few steps, then a dead stop to look about. A creep up on a bug, a
+        // Lizards get about in bursts: a very quick dash of a few steps, then a dead stop. A creep up on a bug, a
         // dash away and Reduce Motion stay steady.
         if !calm && a.running != true && a.phase != "creep" {
             if s.time < (s.pauseUntil ?? 0) { return true }
-            if let b = s.burstUntil, s.time >= b {   // the burst is over: freeze a moment (a quick lick of the air, now and then)
+            if let b = s.burstUntil, s.time >= b {   // the burst is over: freeze a moment (a longer look about, now and then, with a lick of the air)
                 s.burstUntil = nil
-                s.pauseUntil = s.time + (day ? rand(0.4...1.2) : rand(0.8...2.0))
-                if rand(0...1) < 0.2 { s.lickUntil = s.time + 0.4 }
+                let look = rand(0...1) < 0.15
+                s.pauseUntil = s.time + (look ? rand(1.0...2.2) : day ? rand(0.2...0.6) : rand(0.35...0.9))
+                if look { s.lickUntil = s.time + 0.4 }
                 return true
             }
-            if s.burstUntil == nil { s.burstUntil = s.time + rand(0.3...0.8) * (sluggish < 1 ? 0.6 : 1) }
-            speed *= 3
+            if s.burstUntil == nil { s.burstUntil = s.time + rand(0.15...0.35) }   // 16-36 pt on the grass; about half that when it's cold
+            speed *= 4
         }
         let step = speed * dt
         if Self.flat(here) {
@@ -344,7 +345,7 @@ public struct LizardBrain: PetBrain {
             s.walked = (s.walked ?? 0) + min(step, d)
             if d > step { return true }
         } else {
-            let dx = leg.x - s.x, step = onSlope == 0 ? step : step * 0.7   // slower up and down the rock's side
+            let dx = leg.x - s.x, step = here == "rock" ? step * 0.7 : step   // slower on the rock, up its side and down
             defer { s.y = sideY(here, env) }
             if abs(dx) > 0.5 { s.facing = dx > 0 ? 1 : -1 }
             s.walked = (s.walked ?? 0) + min(step, abs(dx))
